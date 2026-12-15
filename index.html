@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발주·재고 업무판</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 15px; color: #1f2933; background: #f4f6f8; }
+  nav { display: flex; gap: 4px; background: #24364b; padding: 0 16px; }
+  nav button { background: none; border: 0; color: #c8d3df; font: inherit; font-size: 16px; padding: 14px 18px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.on { color: #fff; font-weight: bold; border-bottom-color: #f2a33a; }
+  main { padding: 18px 20px 60px; max-width: 1200px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 10px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .label { color: #6b7785; font-size: 13px; margin-bottom: 4px; }
+  select, input[type=number], input[type=text], input[type=date] { font: inherit; padding: 7px 9px; border: 1px solid #c5ced8; border-radius: 6px; }
+  select { min-width: 280px; font-size: 16px; }
+  .btn { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #c5ced8; background: #fff; cursor: pointer; }
+  .btn:hover { background: #eef2f6; }
+  .btn.main { background: #2f6fb3; border-color: #2f6fb3; color: #fff; }
+  .btn.main:hover { background: #255b94; }
+  .btn.small { padding: 5px 10px; font-size: 14px; }
+  .btn.on { background: #24364b; color: #fff; border-color: #24364b; }
+  .total { font-size: 22px; font-weight: bold; color: #24364b; }
+  .total small { font-size: 14px; color: #6b7785; font-weight: normal; margin-right: 4px; }
+  .muted { color: #6b7785; font-size: 13px; }
+  .drop { border: 2px dashed #9fb0c2; border-radius: 10px; padding: 34px; text-align: center; color: #50606f; background: #fafcfe; cursor: pointer; }
+  .drop.over { background: #e6f0fa; border-color: #2f6fb3; }
+  .drop b { font-size: 18px; color: #24364b; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th { position: sticky; top: 0; background: #e9eef3; font-size: 14px; padding: 9px 8px; text-align: right; border-bottom: 1px solid #ccd5de; z-index: 1; }
+  th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+  td.codecell { color: #50606f; white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid #eef1f4; text-align: right; vertical-align: middle; }
+  td .code { color: #8692a0; font-size: 12px; }
+  tr.order td { background: #f3f8ff; }
+  tr.noipsu td { background: #fff7d6; }
+  td input.box { width: 70px; text-align: right; font-size: 16px; font-weight: bold; padding: 5px 7px; border: 1px solid #c5ced8; border-radius: 5px; }
+  td input.box.changed { background: #ffd8a8; border-color: #e8890c; }
+  .short { color: #c0392b; font-weight: bold; }
+  .dash { color: #c0c8d0; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 6px; border-radius: 4px; background: #f2c94c; color: #5a4300; margin-left: 4px; }
+  .notice { background: #fff4e0; border: 1px solid #f2c27a; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .ok { background: #e7f6ec; border-color: #9bd3ae; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #24364b; color: #fff; padding: 12px 22px; border-radius: 8px; font-size: 16px; display: none; z-index: 10; }
+  .legend span { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin: 0 4px 0 12px; }
+  #sheet { display: none; position: fixed; inset: 0; background: rgba(20,30,45,.45); z-index: 20; }
+  .sh-box { position: absolute; top: 30px; bottom: 30px; left: 50%; transform: translateX(-50%); width: min(900px, 94vw); background: #fff; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 8px 40px rgba(0,0,0,.3); }
+  .sh-top { background: #24364b; color: #fff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; font-size: 17px; }
+  .sh-top .sum { color: #f2c94c; font-weight: bold; }
+  .sh-top .btn { margin-left: auto; } .sh-top .x { background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; }
+  .sh-tip { padding: 8px 16px; color: #50606f; font-size: 14px; background: #f4f6f8; }
+  .sh-list { overflow: auto; flex: 1; }
+  .sh-list table td, .sh-list table th { font-size: 16px; padding: 9px 12px; }
+  .sh-list td:nth-child(3), .sh-list th:nth-child(3), .sh-list td:nth-child(4), .sh-list th:nth-child(4) { text-align: left; }
+  .sh-list th:nth-child(5) { text-align: right; }
+  .sh-list td.num, .sh-list th:nth-child(2) { text-align: center; color: #6b7785; width: 50px; }
+  .sh-list td.cp { cursor: pointer; } .sh-list td.cp:hover { background: #e6f0fa; outline: 1px solid #9cc0e6; }
+  .sh-list td.boxn { font-size: 20px; font-weight: bold; color: #2f6fb3; width: 90px; }
+  .sh-list tr.done td { background: #eaf7ef; color: #6b7785; } .sh-list tr.done td.boxn { color: #6b9a7d; }
+  .sh-list td.chk { width: 34px; text-align: center; color: #1e8e4e; font-weight: bold; }
+  .ptable td { font-size: 14px; } .ptable th { white-space: nowrap; } .ptable td.l, .ptable th.l { text-align: left; }
+  .ptable td.sup { text-align: left; max-width: 180px; color: #50606f; font-size: 13px; }
+  .ptable td.nowrap { white-space: nowrap; text-align: left; }
+  .ptable tr.up td.now, .ptable tr.up td.diff { color: #d0312d; font-weight: bold; }
+  .ptable tr.down td.now, .ptable tr.down td.diff { color: #1f63c6; font-weight: bold; }
+  .ptable tr.up td:first-child { border-left: 4px solid #d0312d; } .ptable tr.down td:first-child { border-left: 4px solid #1f63c6; }
+  .ptable td.diff span { font-size: 12px; font-weight: normal; }
+  .btn.pf.sel { background: #24364b; color: #fff; border-color: #24364b; }
+  .btn.upbtn { color: #d0312d; font-weight: bold; } .btn.downbtn { color: #1f63c6; font-weight: bold; }
+  .btn.upbtn.sel { background: #d0312d; color: #fff; border-color: #d0312d; } .btn.downbtn.sel { background: #1f63c6; color: #fff; border-color: #1f63c6; }
+  .bigin { width: 100%; font-size: 17px !important; padding: 10px 12px !important; }
+  .btn.big { font-size: 17px; padding: 11px 22px; }
+  #page-return .label { margin-top: 12px; }
+  #rtResults .res { padding: 10px 12px; border-bottom: 1px solid #eef1f4; cursor: pointer; }
+  #rtResults .res:hover, #rtResults .res:active { background: #e6f0fa; }
+  #rtResults .res small { color: #8692a0; }
+  .rt-title { font-size: 18px; font-weight: bold; color: #24364b; }
+  .btn.pick.on { background: #24364b; color: #fff; border-color: #24364b; }
+  .thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; margin-right: 6px; vertical-align: middle; border: 1px solid #c5ced8; }
+  .thumbs .ph { position: relative; display: inline-block; }
+  .thumbs .ph b { position: absolute; top: -6px; right: 0; background: #d0312d; color: #fff; border-radius: 50%; width: 20px; height: 20px; font-size: 13px; text-align: center; line-height: 20px; cursor: pointer; }
+  .rt-sup { border-left: 5px solid #e8890c; }
+  .rt-sup h3 { margin: 0; font-size: 18px; color: #24364b; }
+  .rt-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #eef1f4; }
+  .rt-item .no { width: 26px; color: #6b7785; text-align: center; padding-top: 2px; }
+  .rt-item .body { flex: 1; min-width: 0; }
+  .rt-item .nm { font-size: 16px; font-weight: bold; }
+  .rt-item .cp { cursor: pointer; } .rt-item .cp:hover { background: #e6f0fa; }
+  .rt-item .qty { font-size: 18px; font-weight: bold; color: #c0392b; white-space: nowrap; }
+  .rt-item .why { display: inline-block; font-size: 13px; background: #fff0d9; color: #7a4a00; border-radius: 4px; padding: 1px 7px; margin-right: 6px; }
+  .rt-done .rt-item { opacity: .75; }
+  @media (max-width: 700px) {
+    nav { padding: 0; overflow-x: auto; } nav button { padding: 12px 10px; font-size: 15px; white-space: nowrap; }
+    main { padding: 10px 8px 60px; } .card { padding: 12px; }
+  }
+  .ctable td { font-size: 14px; } .ctable th { white-space: nowrap; } .ctable td.l, .ctable th.l { text-align: left; }
+  .ctable td.loc { white-space: nowrap; color: #50606f; } .ctable td.nowrap { white-space: nowrap; }
+  .ctable td input.n { width: 64px; text-align: right; font-size: 15px; padding: 4px 6px; border: 1px solid #c5ced8; border-radius: 5px; }
+  .ctable tr.done td { background: #f3faf5; }
+  .ctable td.minus { color: #d0312d; font-weight: bold; } .ctable td.plus { color: #1f63c6; font-weight: bold; }
+  .ctable tr.moved td:first-child { border-left: 4px solid #e8890c; }
+  .ctable select { min-width: 0; font-size: 13px; padding: 3px; }
+  .tmp { font-size: 12px; padding: 1px 6px; border-radius: 4px; color: #fff; }
+  .tmp.냉동 { background: #1f63c6; } .tmp.냉장 { background: #1e8e4e; } .tmp.상온 { background: #9a7b4f; }
+  .btn.day { text-align: left; line-height: 1.25; } .btn.day small { color: #8692a0; font-size: 12px; }
+  .btn.day.sel { background: #24364b; color: #fff; border-color: #24364b; } .btn.day.sel small { color: #c8d3df; }
+  #cAddResults .res { padding: 9px 12px; border-bottom: 1px solid #eef1f4; cursor: pointer; } #cAddResults .res:hover { background: #e6f0fa; }
+  #cAddResults .res small { color: #8692a0; }
+  #cOne { display: none; position: fixed; inset: 0; background: rgba(20,30,45,.55); z-index: 30; }
+  .one-box { position: absolute; inset: 20px; max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+  .one-top { background: #24364b; color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+  .one-top .x { background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; }
+  .one-body { flex: 1; overflow: auto; padding: 18px; text-align: center; }
+  .one-loc { font-size: 30px; font-weight: bold; color: #e8890c; }
+  .one-name { font-size: 24px; font-weight: bold; margin-top: 10px; word-break: keep-all; }
+  .one-sub { color: #6b7785; margin-top: 6px; font-size: 15px; }
+  .one-sys { margin-top: 10px; font-size: 16px; color: #50606f; }
+  .one-in { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
+  .one-in label { display: flex; flex-direction: column; font-size: 16px; color: #50606f; }
+  .one-in input { width: 130px; font-size: 32px; font-weight: bold; text-align: center; padding: 10px; border: 2px solid #9fb0c2; border-radius: 10px; margin-top: 4px; }
+  .one-total { font-size: 20px; margin-top: 14px; font-weight: bold; color: #24364b; }
+  .one-last { margin-top: 8px; color: #1e8e4e; font-size: 15px; }
+  .one-btns { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #e3e8ee; }
+  .one-btns .btn { flex: 1; padding: 14px 6px; }
+  @media (max-width: 700px) { .one-box { inset: 0; border-radius: 0; } .one-in input { width: 110px; } }
+  .soon { text-align: center; padding: 60px 20px; color: #6b7785; font-size: 17px; }
+</style>
+</head>
+<body>
+<nav id="menu">
+  <button data-page="order" class="on">발주</button>
+  <button data-page="price">단가 변동</button>
+  <button data-page="return">반품 예정</button>
+  <button data-page="count">월말 실사</button>
+  <button data-page="upload">데이터 올리기</button>
+</nav>
+<main>
+
+  <!-- ===== 발주 화면 ===== -->
+  <section id="page-order">
+    <div id="orderEmpty" class="card">
+      <div class="drop" id="drop1">
+        <b>적정재고관리 엑셀을 여기에 끌어다 놓으세요</b><br><br>
+        또는 여기를 눌러서 파일 고르기<br><br>
+        <span class="muted">마켓봄 → 재고관리 → 적정재고관리 → 매입처·기간 정하기 → <b>상품사용여부 "사용" 체크</b> → 엑셀 내려받기</span>
+      </div>
+    </div>
+
+    <div id="orderMain" style="display:none">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div class="label">매입처</div>
+            <select id="supplier"></select>
+          </div>
+          <div>
+            <div class="label">발주기간 (기록용 · 마켓봄에서 조회한 기간)</div>
+            <div class="row" style="gap:6px">
+              <input type="date" id="dateFrom"> ~ <input type="date" id="dateTo">
+              <b id="dayCount" style="min-width:40px"></b>
+            </div>
+            <div class="row" style="gap:6px;margin-top:6px" id="periodBtns">
+              <span class="muted">시작일부터</span>
+              <button class="btn small" data-d="3">3일</button>
+              <button class="btn small" data-d="5">5일</button>
+              <button class="btn small" data-d="7">7일</button>
+              <button class="btn small" data-d="10">10일</button>
+              <button class="btn small" data-d="14">14일</button>
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div class="total"><small>발주 품목</small><span id="sumItems">0</span>개 &nbsp; <small>박스</small><span id="sumBoxes">0</span></div>
+            <div class="muted" id="fileInfo"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="warn"></div>
+
+      <div class="card" style="padding:10px 14px">
+        <div class="row" style="justify-content:space-between">
+          <div class="row" style="gap:8px">
+            <button class="btn" id="onlyOrder">발주할 품목만 보기</button>
+            <button class="btn" id="resetBtn">계산값으로 되돌리기</button>
+          </div>
+          <div class="row" style="gap:8px">
+            <button class="btn main" id="sheetBtn">발주서 보기</button>
+            <button class="btn main" id="saveBtn">발주 품목 엑셀로 열기</button>
+            <button class="btn" id="newFileBtn">새 엑셀 올리기</button>
+          </div>
+        </div>
+        <div class="muted legend" style="margin-top:8px">
+          <span style="background:#f3f8ff;border:1px solid #cfe0f5"></span>발주할 품목
+          <span style="background:#ffd8a8"></span>내가 고친 칸
+          <span style="background:#fff7d6"></span>입수 없음 (직접 입력)
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 330px)">
+        <table>
+          <thead><tr>
+            <th>상품코드</th><th>상품명</th><th>입수량</th><th>기간 출고</th><th>현재고</th><th>부족</th><th>발주 박스</th><th>낱개</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 데이터 올리기 ===== -->
+  <section id="page-upload" style="display:none">
+    <div class="card">
+      <div class="drop" id="drop2">
+        <b>마켓봄 엑셀을 여기에 끌어다 놓으세요</b><br><br>
+        또는 여기를 눌러서 파일 고르기<br><br>
+        <span class="muted">어떤 자료인지 칸 이름을 보고 알아서 구분해요</span>
+      </div>
+    </div>
+    <div id="uploadResult"></div>
+    <div class="card">
+      <div class="label">저장된 적정재고 자료 (매입처별 최신 1개)</div>
+      <div id="savedList" class="muted"></div>
+    </div>
+  </section>
+
+  <section id="page-price" style="display:none">
+    <div id="priceEmpty" class="card">
+      <div class="drop" id="drop3">
+        <b>매입/매출내역서 엑셀을 여기에 끌어다 놓으세요</b><br><br>
+        또는 여기를 눌러서 파일 고르기<br><br>
+        <span class="muted">마켓봄 → 매입/매출내역서 → 기간 정하기 → 엑셀 내려받기 · 자료는 계속 쌓이고, 같은 날짜는 새 자료로 바뀌어요</span>
+      </div>
+    </div>
+    <div id="priceMain" style="display:none">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div class="label">기간</div>
+            <div class="row" style="gap:6px" id="pDays">
+              <button class="btn small" data-d="1">하루</button>
+              <button class="btn small" data-d="7">7일</button>
+              <button class="btn small" data-d="30">30일</button>
+              <input type="date" id="pBase" title="기준일 (이 날짜까지)"> 까지
+            </div>
+          </div>
+          <div>
+            <div class="label" title="상품명에 #이 있거나, 맨 앞이 농산·야채·채소·청과인 상품 (냉동은 공산)">구분 (# · 농산 · 야채 = 농산)</div>
+            <div class="row" style="gap:6px" id="pCats">
+              <button class="btn small" data-c="all">전체</button>
+              <button class="btn small" data-c="gong">공산</button>
+              <button class="btn small" data-c="nong">농산</button>
+            </div>
+          </div>
+          <div>
+            <div class="label">매입처 검색</div>
+            <input type="text" id="pSup" placeholder="예: 오뚜기" style="width:170px">
+          </div>
+          <div>
+            <div class="label">상품 검색 (이름 또는 코드)</div>
+            <input type="text" id="pItem" placeholder="예: 카레" style="width:170px">
+          </div>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:12px">
+          <div class="row" style="gap:8px">
+            <button class="btn pf" id="pAll"></button>
+            <button class="btn pf upbtn" id="pUp"></button>
+            <button class="btn pf downbtn" id="pDown"></button>
+            <span class="muted" id="pRange"></span>
+          </div>
+          <div class="row" style="gap:8px">
+            <button class="btn main" id="pExcel">엑셀로 열기</button>
+            <button class="btn" id="pNewFile">새 엑셀 올리기</button>
+          </div>
+        </div>
+        <div class="muted" id="pInfo" style="margin-top:8px"></div>
+      </div>
+      <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 330px)">
+        <table class="ptable">
+          <thead><tr><th>거래일</th><th>매입처</th><th>상품코드</th><th class="l">상품명</th><th>이전 단가</th><th>이번 단가</th><th>차이</th><th>수량</th></tr></thead>
+          <tbody id="pBody"></tbody>
+        </table>
+      </div>
+      <div class="muted" id="pMore" style="text-align:center"></div>
+    </div>
+  </section>
+  <section id="page-return" style="display:none">
+    <div class="card" id="rtFind">
+      <div class="label">반품할 상품 찾기 (상품코드 또는 상품명 일부)</div>
+      <input type="search" id="rtSearch" class="bigin" placeholder="예) 카레, 0100126" autocomplete="off">
+      <div id="rtResults"></div>
+      <div class="muted" id="rtHint" style="margin-top:8px"></div>
+      <button class="btn small" id="rtManual" style="margin-top:8px">목록에 없는 상품 직접 적기</button>
+    </div>
+    <div class="card rtform" id="rtForm" style="display:none">
+      <div class="rt-title" id="rtFName"></div>
+      <div id="rtFManual" style="display:none">
+        <div class="label">상품명</div><input type="text" id="rtMName" class="bigin">
+        <div class="label">상품코드 (몰라도 돼요)</div><input type="text" id="rtMCode" class="bigin">
+      </div>
+      <div class="label">매입처</div>
+      <select id="rtSup" class="bigin"></select>
+      <input type="text" id="rtSupText" class="bigin" placeholder="매입처 이름 적기" style="display:none;margin-top:6px">
+      <div class="label">수량</div>
+      <div class="row" style="gap:8px">
+        <input type="number" id="rtQty" class="bigin" style="width:110px" min="0" inputmode="decimal">
+        <span id="rtUnits"></span>
+      </div>
+      <div class="label">사유</div>
+      <div id="rtReasons" class="row" style="gap:6px"></div>
+      <div class="label">유통기한 (있으면)</div>
+      <input type="date" id="rtExp" class="bigin" style="max-width:220px">
+      <div class="label">메모</div>
+      <input type="text" id="rtMemo" class="bigin" placeholder="예) 박스 찌그러짐, 유통기한 12/20">
+      <div class="label">사진 (필요한 업체만) · 사진 파일을 끌어다 놓거나, 복사한 사진을 Ctrl+V 해도 돼요</div>
+      <div class="row" style="gap:8px">
+        <label class="btn">📷 사진 찍기 / 고르기<input type="file" id="rtPhoto" accept="image/*" multiple hidden></label>
+        <span id="rtThumbs" class="thumbs"></span>
+      </div>
+      <div class="row" style="margin-top:16px;gap:8px">
+        <button class="btn main big" id="rtSave">목록에 넣기</button>
+        <button class="btn big" id="rtCancel">취소</button>
+      </div>
+    </div>
+    <div class="row" id="rtTools" style="justify-content:flex-end;gap:8px;margin-bottom:10px">
+      <button class="btn" id="rtSend">📤 컴퓨터로 보내기</button>
+      <button class="btn" id="rtExcel">반품 예정 엑셀로 열기</button>
+    </div>
+    <div id="rtList"></div>
+    <div style="text-align:center;margin-top:6px"><button class="btn small" id="rtDoneBtn">반품 완료한 것 보기</button></div>
+    <div id="rtDoneList"></div>
+  </section>
+  <section id="page-count" style="display:none">
+    <div id="cntEmpty" class="card">
+      <div class="drop" id="drop5">
+        <b>상품별재고현황 엑셀을 여기에 끌어다 놓으세요</b><br><br>
+        또는 여기를 눌러서 파일 고르기<br><br>
+        <span class="muted">마켓봄 → 상품별재고현황 → 창고 전체 → 엑셀 내려받기</span>
+      </div>
+    </div>
+    <div id="cntMain" style="display:none">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div class="total" id="cProgress"></div>
+            <div class="muted" id="cInfo"></div>
+          </div>
+          <div class="row" style="gap:8px">
+            <button class="btn main big" id="cOneBtn">한 품목씩 세기</button>
+            <button class="btn main" id="cReport">보고서 엑셀</button>
+            <button class="btn" id="cNewFile">새 엑셀 올리기</button>
+          </div>
+        </div>
+        <div class="label" style="margin-top:12px">세는 날</div>
+        <div class="row" style="gap:6px" id="cDays"></div>
+        <div class="row" style="gap:6px;margin-top:10px" id="cModes"></div>
+        <div class="row" style="margin-top:10px;gap:8px">
+          <input type="search" id="cSearch" placeholder="상품명·상품코드·로케이션 찾기" style="min-width:260px;flex:1">
+          <button class="btn" id="cAddBtn">재고 0인 상품 추가</button>
+        </div>
+        <div id="cAddBox" style="display:none;margin-top:8px">
+          <input type="search" id="cAddSearch" class="bigin" placeholder="전산재고가 0인데 실제로 있는 상품 찾기">
+          <div id="cAddResults"></div>
+        </div>
+      </div>
+      <div id="cWarn"></div>
+      <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 330px)">
+        <table class="ctable">
+          <thead><tr><th class="l">로케이션</th><th class="l">상품명</th><th>입수</th><th>전산재고</th><th>실사 박스</th><th>실사 낱개</th><th>실사 총수량</th><th>차이</th><th class="l">마지막 센 날</th><th class="l">품온</th></tr></thead>
+          <tbody id="cBody"></tbody>
+        </table>
+        <div style="text-align:center;padding:10px"><button class="btn small" id="cMore" style="display:none">더 보기</button></div>
+      </div>
+      <div style="text-align:right"><button class="btn small" id="cNewRound">새 실사 시작 (센 기록 비우기)</button></div>
+    </div>
+    <!-- 한 품목씩 세기 -->
+    <div id="cOne">
+      <div class="one-box">
+        <div class="one-top"><span id="oPos"></span><button class="x" id="oClose" title="닫기">✕</button></div>
+        <div class="one-body">
+          <div class="one-loc" id="oLoc"></div>
+          <div class="one-name" id="oName"></div>
+          <div class="one-sub" id="oSub"></div>
+          <div class="one-sys" id="oSys"></div>
+          <div class="one-in">
+            <label id="oBoxWrap"><span>박스</span><input type="number" id="oBox" inputmode="numeric" min="0"></label>
+            <label><span id="oEaLabel">낱개</span><input type="number" id="oEa" inputmode="numeric" min="0"></label>
+          </div>
+          <div class="one-total" id="oTotal"></div>
+          <div class="one-last" id="oLast"></div>
+        </div>
+        <div class="one-btns">
+          <button class="btn big" id="oPrev">◀ 이전</button>
+          <button class="btn big" id="oSkip">건너뛰기</button>
+          <button class="btn main big" id="oSave">저장하고 다음 ▶</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" style="display:none">
+<div id="sheet">
+  <div class="sh-box">
+    <div class="sh-top"><b>발주서</b> <span id="shSup"></span> <span class="sum" id="shSum"></span>
+      <button class="btn main" id="shCopyAll">카톡용 사진 복사</button><button class="x" id="shClose" title="닫기">✕</button></div>
+    <div class="sh-tip">상품코드나 상품명을 <b>누르면 복사</b>돼요. 마켓봄에 붙여넣고 박스 수를 넣으세요. 복사한 줄은 초록색으로 표시돼요.</div>
+    <div class="sh-list"><table><thead><tr><th></th><th>번호</th><th>상품코드</th><th>상품명</th><th>박스</th></tr></thead><tbody id="shBody"></tbody></table></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 저장소 ============ */
+const KEY_STOCK = '발주_적정재고';   // { 매입처: {fileName, uploadedAt, rows:[...], period} }
+const KEY_EDIT  = '발주_고친값';     // { "매입처|상품코드": 박스 }
+const KEY_LAST  = '발주_마지막매입처';
+const mem = {};   // 저장소를 못 쓸 때 임시 보관
+const getItem = k => { try { return localStorage.getItem(k); } catch (e) { return mem[k] ?? null; } };
+const setItem = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } };
+const load = (k, d) => { try { return JSON.parse(getItem(k)) ?? d; } catch (e) { return d; } };
+const save = (k, v) => setItem(k, JSON.stringify(v));
+
+let stock = load(KEY_STOCK, {});
+let edits = load(KEY_EDIT, {});
+let onlyOrder = false;
+
+/* ============ 계산 규칙 ============ */
+// 1. 부족 = 기간 출고량 − 현재고
+// 2. 기간 출고량이 0이거나 부족이 0보다 작으면 0박스
+// 3. 필요한 박스 = 부족 ÷ 입수 (올림)
+// 4. 여유 = 필요한 박스 × 입수 − 부족
+// 5. 여유가 0~2개면 1박스 더
+function calcBox(out, cur, ipsu) {
+  if (!(ipsu > 0)) return 0;          // 입수 없음 → 0 (직접 입력)
+  const short = out - cur;
+  if (out <= 0 || short < 0) return 0;
+  let box = Math.ceil(short / ipsu);
+  const spare = box * ipsu - short;
+  if (spare >= 0 && spare <= 2) box += 1;
+  return box;
+}
+
+/* ============ 엑셀 읽기 ============ */
+const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '').trim()); return isNaN(n) ? 0 : n; };
+const txt = v => String(v ?? '').trim();
+
+/* ============ 엑셀 읽기·만들기 (인터넷 없이 동작) ============ */
+const XL = (() => {
+  // --- 압축 파일(zip) 읽기 ---
+  async function inflate(bytes) {
+    const ds = new DecompressionStream('deflate-raw');
+    const out = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(out).arrayBuffer());
+  }
+  async function unzip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('엑셀(xlsx) 파일이 아니에요');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = {}, dec = new TextDecoder();
+    for (let k = 0; k < count; k++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      files[name] = { method, data: u8.subarray(start, start + csize) };
+      p += 46 + nlen + elen + clen;
+    }
+    return {
+      has: n => n in files,
+      text: async n => { const f = files[n]; if (!f) return null; const b = f.method === 8 ? await inflate(f.data) : f.data; return dec.decode(b); }
+    };
+  }
+  const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const colNum = ref => { let n = 0; for (const ch of ref.replace(/[0-9]/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const textOf = el => [...el.getElementsByTagName('t')].filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join('');
+
+  // 첫 번째 시트를 [ [칸, 칸, ...], ... ] 모양으로 돌려줌 (모두 글자)
+  async function read(buf) {
+    const z = await unzip(buf);
+    let sheetPath = 'xl/worksheets/sheet1.xml';
+    const wbx = await z.text('xl/workbook.xml'), rels = await z.text('xl/_rels/workbook.xml.rels');
+    if (wbx && rels) {
+      const first = xml(wbx).getElementsByTagName('sheet')[0];
+      const rid = first && (first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+      const rel = [...xml(rels).getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid);
+      if (rel) { const t = rel.getAttribute('Target').replace(/^\//, ''); sheetPath = t.startsWith('xl/') ? t : 'xl/' + t; }
+    }
+    const sst = [];
+    const ss = await z.text('xl/sharedStrings.xml');
+    if (ss) for (const si of xml(ss).getElementsByTagName('si')) sst.push(textOf(si));
+    const sx = await z.text(sheetPath);
+    if (!sx) throw new Error('시트를 찾지 못했어요');
+    const aoa = [];
+    for (const row of xml(sx).getElementsByTagName('row')) {
+      const ri = parseInt(row.getAttribute('r'), 10) - 1;
+      const arr = [];
+      let ci = 0;
+      for (const c of row.getElementsByTagName('c')) {
+        const r = c.getAttribute('r'); if (r) ci = colNum(r);
+        const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+        let val = '';
+        if (t === 's') val = v ? (sst[+v.textContent] ?? '') : '';
+        else if (t === 'inlineStr') val = textOf(c);
+        else val = v ? v.textContent : '';
+        arr[ci++] = val;
+      }
+      for (let i = 0; i < arr.length; i++) if (arr[i] === undefined) arr[i] = '';
+      aoa[isNaN(ri) ? aoa.length : ri] = arr;
+    }
+    for (let i = 0; i < aoa.length; i++) if (!aoa[i]) aoa[i] = [];
+    return aoa;
+  }
+
+  // --- 압축 파일(zip) 만들기 (압축 안 함) ---
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    let off = 0;
+    for (const [name, content] of files) {
+      const nb = enc.encode(name), data = enc.encode(content), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(h.buffer), nb, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true);
+      c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nb);
+      off += 30 + nb.length + data.length;
+    }
+    const csize = central.reduce((a, b) => a + b.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, csize, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+  const colName = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+  // rows: [[값 또는 {v, s}]], s: 0 보통, 1 제목(굵게·회색), 2 고친 칸(주황)
+  function sheetXml(rows, widths) {
+    const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((cell, ci) => {
+      const o = (cell && typeof cell === 'object') ? cell : { v: cell };
+      const ref = colName(ci) + (ri + 1), st = o.s ? ` s="${o.s}"` : '';
+      if (o.v === '' || o.v === null || o.v === undefined) return `<c r="${ref}"${st}/>`;
+      if (typeof o.v === 'number') return `<c r="${ref}"${st}><v>${o.v}</v></c>`;
+      return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${esc(o.v)}</t></is></c>`;
+    }).join('') + '</row>').join('');
+    const cols = widths ? '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' : '';
+    const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS} ${R}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${sheetRows}</sheetData></worksheet>`;
+  }
+  // 글자 모양 번호: 1 머리줄, 2 주황 칸, 3 빨간 굵은 글씨, 4 파란 굵은 글씨, 5 천단위 숫자, 6 합계줄(굵게·회색·천단위), 7 합계줄 글자
+  // write(파일이름, 시트이름, 줄들, 칸너비) 또는 write(파일이름, [{name, rows, widths}, ...])
+  function write(fileName, sheetName, rows, widths) {
+    const sheets = Array.isArray(sheetName) ? sheetName : [{ name: sheetName, rows, widths }];
+    const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const files = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} ${R}><sheets>${sheets.map((sh, i) => `<sheet name="${esc(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}><fonts count="4"><font><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FFD0312D"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FF1F63C6"/><name val="맑은 고딕"/><family val="3"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE5EE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD8A8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFC8D2"/></left><right style="thin"><color rgb="FFBFC8D2"/></right><top style="thin"><color rgb="FFBFC8D2"/></top><bottom style="thin"><color rgb="FFBFC8D2"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="3" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="3" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="3" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+      ...sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh.rows, sh.widths)]),
+    ];
+    const blob = zip(files);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return blob;
+  }
+  return { read, write };
+})();
+
+async function readFile(file) {
+  if (/\.xls$/i.test(file.name)) { alert('예전 엑셀 형식(.xls)은 읽을 수 없어요. 마켓봄에서 .xlsx로 받거나, 엑셀에서 "다른 이름으로 저장 → .xlsx"로 바꿔 주세요.'); return; }
+  // 반품 목록 보내기 파일이면 목록 합치기
+  if (/\.txt$/i.test(file.name) || file.type === 'text/plain') {
+    const t = await file.text();
+    if (t.startsWith(SEND_MARK)) { receiveReturns(t, file.name); return; }
+    alert('업무판에서 만든 "반품목록" 파일이 아니에요.'); return;
+  }
+  try {
+    const aoa = await XL.read(await file.arrayBuffer());
+    handleSheet(aoa, file.name);
+  } catch (err) {
+    alert('엑셀 파일을 읽지 못했어요: ' + err.message);
+  }
+}
+
+// 칸 이름으로 자료 종류 알아보기
+function detectType(header) {
+  const has = names => names.every(n => header.includes(n));
+  if (has(['상품코드', '매출수량', '현재재고수량', '입수량'])) return '적정재고';
+  if (has(['거래구분', '상품코드', '단가', '거래처']) && header.includes('거래일')) return '매입매출내역';
+  if (has(['발주일', '배송요청일', '발주수량'])) return '발주현황';
+  if (has(['상품코드', '재고총수량'])) return '상품별재고현황';
+  if (has(['매입처', '상품코드', '상품명', '반품예정'])) return '반품예정';
+  return null;
+}
+
+function handleSheet(aoa, fileName) {
+  const hname = v => txt(v).replace(/^\[[^\]]*\]/, '');   // '[상품정보]상품코드' → '상품코드'
+  let hi = aoa.findIndex(r => r.map(hname).includes('상품코드'));
+  if (hi < 0) { showUploadResult(`"${fileName}" 에서 '상품코드' 칸을 찾지 못했어요. 마켓봄에서 받은 엑셀이 맞는지 확인해 주세요.`, false); return; }
+  const header = aoa[hi].map(hname);
+  const type = detectType(header);
+  if (type === '매입매출내역') { handlePurchase(aoa, hi, header, fileName); return; }
+  if (type === '반품예정') { importReturns(aoa, hi, header, fileName); return; }
+  if (type === '상품별재고현황') { handleInventory(aoa, hi, header, fileName); return; }
+  if (type === '발주현황') { showUploadResult(`"${fileName}" 은 발주현황 파일이에요. 입고 체크는 마켓봄에서 직접 보기로 해서 이 화면에서는 쓰지 않아요.`, false); return; }
+  if (type !== '적정재고') {
+    const msg = type
+      ? `"${fileName}" 은 <b>${type}</b> 자료예요. 이 자료를 쓰는 화면은 다음 단계에서 만들어요.`
+      : `"${fileName}" 은 어떤 자료인지 알아보지 못했어요. 지금은 적정재고관리, 매입/매출내역서 엑셀을 받을 수 있어요.`;
+    showUploadResult(msg, false); goPage('upload'); return;
+  }
+  const c = n => header.indexOf(n);
+  const ci = { code: c('상품코드'), name: c('상품명'), spec: c('규격'), out: c('매출수량'), cur: c('현재재고수량'),
+               sup: c('주매입처'), ipsu: c('입수량'), use: c('사용여부'), loc: c('로케이션명'), wh: c('기본 재고처명'), unit: c('단위') };
+  let warehouse = '';
+
+  const bySup = {}; let unused = 0;
+  for (const r of aoa.slice(hi + 1)) {
+    const code = txt(r[ci.code]);
+    if (!code) continue;                       // 맨 아래 합계줄 등은 건너뜀
+    if (ci.use >= 0 && txt(r[ci.use]) && txt(r[ci.use]) !== '사용') { unused++; continue; }
+    const sup = txt(r[ci.sup]) || '(매입처 없음)';
+    if (!warehouse && ci.wh >= 0) warehouse = txt(r[ci.wh]);
+    (bySup[sup] = bySup[sup] || []).push({
+      code, name: String(r[ci.name] ?? ''), spec: String(r[ci.spec] ?? ''),   // 상품명·규격은 파일 그대로
+      loc: ci.loc >= 0 ? txt(r[ci.loc]) : '', unit: ci.unit >= 0 ? txt(r[ci.unit]) : '',
+      out: num(r[ci.out]), cur: num(r[ci.cur]), ipsu: num(r[ci.ipsu])
+    });
+  }
+  const sups = Object.keys(bySup);
+  if (!sups.length) { showUploadResult(`"${fileName}" 에 상품이 한 줄도 없어요.`, false); return; }
+
+  const now = new Date().toLocaleString('ko-KR');
+  for (const s of sups) {
+    const old = stock[s];
+    stock[s] = { fileName, uploadedAt: now, rows: bySup[s], period: old ? old.period : '', unused, warehouse };
+    for (const k of Object.keys(edits)) if (k.startsWith(s + '|')) delete edits[k];  // 새 자료면 고친 값 초기화
+  }
+  save(KEY_STOCK, stock); save(KEY_EDIT, edits);
+  setItem(KEY_LAST, sups[0]);
+
+  const cnt = sups.reduce((a, s) => a + bySup[s].length, 0);
+  let msg = `<b>적정재고관리</b> 자료로 저장했어요. 매입처 ${sups.length}곳, 상품 ${cnt}개.`;
+  if (unused) msg += `<br>⚠ 사용여부가 '사용'이 아닌 상품 ${unused}개는 뺐어요.`;
+  showUploadResult(msg, true);
+  toast('저장했어요: 상품 ' + cnt + '개');
+  goPage('order');
+}
+
+/* ============ 발주 화면 그리기 ============ */
+// 앞쪽 괄호 설명은 줄여서 표시 (괄호 안에 괄호가 있어도 됨)
+function shortName(s) {
+  if (!s.startsWith('(')) return s;
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '(') depth++;
+    else if (s[i] === ')' && --depth === 0) return s.slice(i + 1).trim() || s;
+  }
+  return s;
+}
+const curSup = () => document.getElementById('supplier').value;
+const editKey = (s, code) => s + '|' + code;
+
+function rowsOf(s) {
+  return (stock[s]?.rows || []).map(r => {
+    const calc = calcBox(r.out, r.cur, r.ipsu);
+    const k = editKey(s, r.code);
+    const changed = k in edits;
+    const box = changed ? edits[k] : calc;
+    return { ...r, short: r.out - r.cur, calc, box, changed, qty: box * (r.ipsu > 0 ? r.ipsu : 1) };
+  });
+}
+
+function renderOrder() {
+  const sups = Object.keys(stock);
+  document.getElementById('orderEmpty').style.display = sups.length ? 'none' : '';
+  document.getElementById('orderMain').style.display = sups.length ? '' : 'none';
+  if (!sups.length) return;
+
+  const sel = document.getElementById('supplier');
+  const want = sel.value || getItem(KEY_LAST);
+  sel.innerHTML = sups.map(s => `<option value="${esc(s)}" title="${esc(s)}">${esc(shortName(s))} (${stock[s].rows.length})</option>`).join('');
+  sel.value = sups.includes(want) ? want : sups[0];
+  const s = sel.value;
+
+  document.getElementById('fileInfo').textContent = `${stock[s].fileName} · ${stock[s].uploadedAt} 올림`;
+  const p = (stock[s].period && typeof stock[s].period === 'object') ? stock[s].period : {};
+  document.getElementById('dateFrom').value = p.from || '';
+  document.getElementById('dateTo').value = p.to || '';
+  const days = dayCount(p.from, p.to);
+  document.getElementById('dayCount').textContent = days ? `(${days}일)` : '';
+  document.querySelectorAll('#periodBtns button').forEach(b => b.classList.toggle('on', b.dataset.d == days));
+  document.getElementById('onlyOrder').classList.toggle('on', onlyOrder);
+
+  const rows = rowsOf(s);
+  const noIpsu = rows.filter(r => !(r.ipsu > 0)).length;
+  document.getElementById('warn').innerHTML =
+    (stock[s].unused ? `<div class="notice">⚠ 엑셀에 사용여부가 '사용'이 아닌 상품 ${stock[s].unused}개가 있어서 뺐어요. 마켓봄 조회 때 상품사용여부 "사용" 체크를 확인해 주세요.</div>` : '') +
+    (noIpsu ? `<div class="notice">입수량이 없는 상품이 ${noIpsu}개 있어요. 노란 줄은 0박스로 두었으니 필요하면 직접 입력해 주세요.</div>` : '');
+
+  const show = onlyOrder ? rows.filter(r => r.box > 0) : rows;
+  document.getElementById('tbody').innerHTML = show.map(r => {
+    const cls = !(r.ipsu > 0) ? 'noipsu' : (r.box > 0 ? 'order' : '');
+    return `<tr class="${cls}">
+      <td class="codecell">${esc(r.code)}</td>
+      <td>${esc(r.name)}${!(r.ipsu > 0) ? '<span class="tag">입수 없음</span>' : ''}</td>
+      <td>${r.ipsu > 0 ? fmt(r.ipsu) : '<span class="dash">—</span>'}</td>
+      <td>${fmt(r.out)}</td>
+      <td>${fmt(r.cur)}</td>
+      <td>${r.short > 0 ? `<span class="short">${fmt(r.short)}</span>` : '<span class="dash">—</span>'}</td>
+      <td><input class="box${r.changed ? ' changed' : ''}" type="number" min="0" value="${r.box}" data-code="${esc(r.code)}" title="계산값: ${r.calc}박스"></td>
+      <td>${r.box > 0 ? fmt(r.qty) : '<span class="dash">0</span>'}</td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="8" style="text-align:center;padding:30px" class="muted">발주할 품목이 없어요.</td></tr>`;
+
+  const ordered = rows.filter(r => r.box > 0);
+  document.getElementById('sumItems').textContent = ordered.length;
+  document.getElementById('sumBoxes').textContent = fmt(ordered.reduce((a, r) => a + r.box, 0));
+}
+
+
+const fmt = n => Number(n).toLocaleString('ko-KR');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ============ 발주 화면 동작 ============ */
+document.getElementById('supplier').onchange = () => { setItem(KEY_LAST, curSup()); renderOrder(); };
+
+document.getElementById('tbody').addEventListener('change', e => {
+  if (!e.target.classList.contains('box')) return;
+  const s = curSup(), code = e.target.dataset.code;
+  const r = stock[s].rows.find(x => x.code === code);
+  let v = Math.max(0, Math.round(num(e.target.value)));
+  if (v === calcBox(r.out, r.cur, r.ipsu)) delete edits[editKey(s, code)];   // 계산값과 같으면 표시 없앰
+  else edits[editKey(s, code)] = v;
+  save(KEY_EDIT, edits);
+  renderOrder();
+});
+// 엔터 누르면 아래 칸으로
+document.getElementById('tbody').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.classList.contains('box')) return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll('input.box')];
+  const i = all.indexOf(e.target);
+  e.target.blur();
+  const next = [...document.querySelectorAll('input.box')][i + 1];
+  if (next) { next.focus(); next.select(); }
+});
+
+// 날짜 계산 (시작일·종료일 모두 포함해서 셈)
+const toDate = v => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); };
+const toStr = dt => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+function dayCount(from, to) {
+  if (!from || !to) return 0;
+  const n = Math.round((toDate(to) - toDate(from)) / 86400000) + 1;
+  return n > 0 ? n : 0;
+}
+function setPeriod(from, to) {
+  const s = curSup(); if (!s) return;
+  if (from && to && to < from) { toast('종료일이 시작일보다 빨라요'); to = from; }
+  stock[s].period = { from, to }; save(KEY_STOCK, stock); renderOrder();
+}
+const dFrom = document.getElementById('dateFrom'), dTo = document.getElementById('dateTo');
+dFrom.onchange = () => setPeriod(dFrom.value, dTo.value);
+dTo.onchange = () => setPeriod(dFrom.value, dTo.value);
+// 빠른 버튼: 시작일부터 N일 (시작일이 없으면 오늘부터)
+document.querySelectorAll('#periodBtns button').forEach(b => b.onclick = () => {
+  const from = dFrom.value || toStr(new Date());
+  const end = toDate(from); end.setDate(end.getDate() + Number(b.dataset.d) - 1);
+  setPeriod(from, toStr(end));
+});
+
+document.getElementById('onlyOrder').onclick = () => { onlyOrder = !onlyOrder; renderOrder(); };
+
+document.getElementById('resetBtn').onclick = () => {
+  const s = curSup();
+  const keys = Object.keys(edits).filter(k => k.startsWith(s + '|'));
+  if (!keys.length) { toast('고친 칸이 없어요'); return; }
+  if (!confirm(`고친 칸 ${keys.length}개를 계산값으로 되돌릴까요?`)) return;
+  keys.forEach(k => delete edits[k]); save(KEY_EDIT, edits); renderOrder(); toast('계산값으로 되돌렸어요');
+};
+
+
+
+/* ============ 카톡·문자 발주서 ============ */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+}
+function kakaoText(s) {
+  const rows = rowsOf(s).filter(r => r.box > 0);
+  const d = new Date(), wd = '일월화수목금토'[d.getDay()];
+  const lines = [];
+  lines.push(`[발주서] ${shortName(s)}`);
+  lines.push(`${d.getMonth() + 1}월 ${d.getDate()}일(${wd})${stock[s].warehouse ? ' · ' + stock[s].warehouse : ''}`);
+  lines.push('');
+  rows.forEach((r, i) => {
+    // 입수가 2개 이상이면 박스. 입수 1개면 파일의 '단위'를 따름 (EA → 개, BOX → 박스)
+    const u = (r.unit || '').toUpperCase();
+    const unitName = r.ipsu > 1 || u === 'BOX' ? '박스' : (u === 'EA' || !u ? '개' : r.unit);
+    const q = `${r.box}${unitName}`;
+    lines.push(`${i + 1}. ${r.code} ${r.name} - ${q}`);
+  });
+  lines.push('');
+  lines.push(`총 ${rows.length}품목`);
+  lines.push('잘 부탁드립니다.');
+  return { text: lines.join('\n'), count: rows.length };
+}
+/* ============ 발주서 보기 (상품코드·상품명·박스) ============ */
+let sheetDone = new Set();
+function renderSheet() {
+  const s = curSup(), rows = rowsOf(s).filter(r => r.box > 0);
+  document.getElementById('shSup').textContent = shortName(s);
+  document.getElementById('shSum').textContent = `${rows.length}품목 · ${fmt(rows.reduce((a, r) => a + r.box, 0))}박스`;
+  document.getElementById('shBody').innerHTML = rows.map((r, i) => `<tr class="${sheetDone.has(r.code) ? 'done' : ''}" data-code="${esc(r.code)}">
+      <td class="chk">${sheetDone.has(r.code) ? '✔' : ''}</td>
+      <td class="num">${i + 1}</td>
+      <td class="cp" data-copy="${esc(r.code)}" title="눌러서 복사">${esc(r.code)}</td>
+      <td class="cp" data-copy="${esc(r.name)}" title="눌러서 복사">${esc(r.name)}</td>
+      <td class="boxn">${fmt(r.box)}</td></tr>`).join('')
+    || '<tr><td colspan="5" style="text-align:center;padding:30px" class="muted">발주할 품목이 없어요.</td></tr>';
+}
+document.getElementById('sheetBtn').onclick = () => {
+  if (!rowsOf(curSup()).some(r => r.box > 0)) { toast('발주할 품목이 없어요'); return; }
+  sheetDone = new Set();
+  renderSheet();
+  document.getElementById('sheet').style.display = 'block';
+};
+document.getElementById('shClose').onclick = () => document.getElementById('sheet').style.display = 'none';
+document.getElementById('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') e.target.style.display = 'none'; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.getElementById('sheet').style.display = 'none'; if (document.getElementById('cOne').style.display === 'block') oClose(); } });
+document.getElementById('shBody').addEventListener('click', async e => {
+  const td = e.target.closest('td.cp'); if (!td) return;
+  await copyText(td.dataset.copy);
+  sheetDone.add(td.parentElement.dataset.code);
+  renderSheet();
+  toast(`복사했어요: ${td.dataset.copy}`);
+});
+/* ============ 발주서 사진 만들기 ============ */
+function unitLabel(r) {
+  const u = (r.unit || '').toUpperCase();
+  return r.ipsu > 1 || u === 'BOX' ? '박스' : (u === 'EA' || !u ? '개' : r.unit);
+}
+function drawOrderImage(s) {
+  const rows = rowsOf(s).filter(r => r.box > 0);
+  const F = '"Malgun Gothic","맑은 고딕",sans-serif';
+  const d = new Date(), wd = '일월화수목금토'[d.getDay()];
+  const title = `발주서  ${shortName(s)}`;
+  const sub = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일(${wd})${stock[s].warehouse ? '   ' + stock[s].warehouse : ''}`;
+  const qtyText = r => `${fmt(r.box)}${unitLabel(r)}`;
+  // 칸 너비 재기 (상품명은 자르지 않고 그대로)
+  const m = document.createElement('canvas').getContext('2d');
+  m.font = `16px ${F}`;
+  const nameW = Math.max(220, ...rows.map(r => m.measureText(r.name).width)) + 24;
+  const codeW = Math.max(100, ...rows.map(r => m.measureText(r.code).width)) + 24;
+  m.font = `bold 17px ${F}`;
+  const qtyW = Math.max(90, ...rows.map(r => m.measureText(qtyText(r)).width)) + 28;
+  const numW = 54, pad = 24, rowH = 38, headH = 40;
+  const tableW = numW + codeW + nameW + qtyW;
+  m.font = `bold 24px ${F}`;
+  const W = Math.max(tableW, m.measureText(title).width) + pad * 2;
+  const top = 96, H = top + headH + rows.length * rowH + 64;
+  const scale = 2;
+  const cv = document.createElement('canvas');
+  cv.width = W * scale; cv.height = H * scale;
+  const g = cv.getContext('2d'); g.scale(scale, scale);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  // 제목
+  g.fillStyle = '#24364b'; g.font = `bold 24px ${F}`; g.textBaseline = 'middle';
+  g.fillText(title, pad, 36);
+  g.fillStyle = '#50606f'; g.font = `15px ${F}`; g.fillText(sub, pad, 68);
+  // 표 머리
+  const xs = [pad, pad + numW, pad + numW + codeW, pad + numW + codeW + nameW, pad + tableW];
+  g.fillStyle = '#24364b'; g.fillRect(pad, top, tableW, headH);
+  g.fillStyle = '#ffffff'; g.font = `bold 15px ${F}`;
+  const heads = ['번호', '상품코드', '상품명', '수량'];
+  heads.forEach((h, k) => {
+    g.textAlign = k === 2 ? 'left' : 'center';
+    g.fillText(h, k === 2 ? xs[k] + 12 : (xs[k] + xs[k + 1]) / 2, top + headH / 2);
+  });
+  // 줄
+  rows.forEach((r, i) => {
+    const y = top + headH + i * rowH;
+    g.fillStyle = i % 2 ? '#f4f7fa' : '#ffffff'; g.fillRect(pad, y, tableW, rowH);
+    g.fillStyle = '#d5dce3'; g.fillRect(pad, y + rowH - 1, tableW, 1);
+    const cy = y + rowH / 2;
+    g.fillStyle = '#6b7785'; g.font = `15px ${F}`; g.textAlign = 'center'; g.fillText(String(i + 1), (xs[0] + xs[1]) / 2, cy);
+    g.fillStyle = '#1f2933'; g.font = `16px ${F}`; g.fillText(r.code, (xs[1] + xs[2]) / 2, cy);
+    g.textAlign = 'left'; g.fillText(r.name, xs[2] + 12, cy);
+    g.fillStyle = '#c0392b'; g.font = `bold 17px ${F}`; g.textAlign = 'right'; g.fillText(qtyText(r), xs[4] - 14, cy);
+  });
+  // 세로 줄과 테두리
+  g.fillStyle = '#c5ced8';
+  [xs[1], xs[2], xs[3]].forEach(x => g.fillRect(x, top, 1, headH + rows.length * rowH));
+  g.strokeStyle = '#24364b'; g.lineWidth = 1.5; g.strokeRect(pad, top, tableW, headH + rows.length * rowH);
+  // 합계
+  g.fillStyle = '#24364b'; g.font = `bold 17px ${F}`; g.textAlign = 'right';
+  g.fillText(`총 ${rows.length}품목`, pad + tableW, top + headH + rows.length * rowH + 32);
+  return { canvas: cv, count: rows.length };
+}
+document.getElementById('shCopyAll').onclick = async () => {
+  const s = curSup();
+  const { canvas, count } = drawOrderImage(s);
+  if (!count) { toast('발주할 품목이 없어요'); return; }
+  // 누른 즉시 복사를 시작해야 크롬이 허락해 줌 (사진은 만들어지는 대로 넣음)
+  const blobP = new Promise(res => canvas.toBlob(res, 'image/png'));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]);
+    toast(`발주서 사진을 복사했어요 (${count}품목) · 카톡 대화창에 Ctrl+V 하세요`);
+  } catch (e) {
+    // 복사가 안 되면 사진 파일로 받기
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await blobP);
+    a.download = `발주서_${shortName(s).replace(/[\\/:*?"<>|()]/g, '').trim()}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('사진 복사가 안 돼서 사진 파일로 받았어요 · 카톡에 끌어다 놓으세요');
+  }
+};
+
+document.getElementById('saveBtn').onclick = () => {
+  const s = curSup();
+  const rows = rowsOf(s).filter(r => r.box > 0);
+  if (!rows.length) { toast('발주할 품목이 없어요'); return; }
+  // 화면 표와 같은 칸 순서
+  const data = [['상품코드', '상품명', '입수량', '기간 출고', '현재고', '부족', '발주 박스', '낱개'].map(v => ({ v, s: 1 }))];
+  // 상품코드는 글자로 넣어서 앞자리 0 유지, 내가 고친 박스 칸은 주황색
+  rows.forEach(r => data.push([String(r.code), r.name, r.ipsu > 0 ? r.ipsu : '', r.out, r.cur, Math.max(0, r.short),
+                               r.changed ? { v: r.box, s: 2 } : r.box, r.qty]));
+  const d = new Date(), ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  const name = shortName(s).replace(/[\\/:*?"<>|()]/g, '').trim().slice(0, 30);
+  XL.write(`발주_${name}_${ymd}.xlsx`, '발주', data, [11, 50, 7, 9, 8, 7, 9, 8]);
+  // 처음 한 번은 '항상 열기' 설정 방법 안내
+  if (!getItem('발주_엑셀안내')) {
+    setItem('발주_엑셀안내', '1');
+    alert('엑셀 파일을 받았어요.\n\n다음부터 엑셀이 바로 열리게 하려면 (한 번만 하면 돼요):\n1. 크롬 오른쪽 위 다운로드 목록을 열어요.\n2. 방금 받은 파일 옆의 ⋮(점 세 개)를 눌러요.\n3. "이 형식의 파일 항상 열기"를 골라요.');
+  } else toast('엑셀 파일을 열어요');
+};
+
+/* ============ 데이터 올리기 화면 ============ */
+function showUploadResult(msg, ok) {
+  document.getElementById('uploadResult').innerHTML = `<div class="notice ${ok ? 'ok' : ''}">${msg}</div>`;
+  if (!ok) { goPage('upload'); }
+  renderSaved();
+}
+function renderSaved() {
+  const sups = Object.keys(stock);
+  document.getElementById('savedList').innerHTML = sups.length
+    ? sups.map(s => `· ${esc(shortName(s))} — 상품 ${stock[s].rows.length}개 · ${esc(stock[s].fileName)} · ${esc(stock[s].uploadedAt)}`).join('<br>')
+    : '아직 저장된 자료가 없어요.';
+  if (purchase && purchase.rows.length) {
+    const r = purchase.rows;
+    document.getElementById('savedList').innerHTML += `<br><br><b>매입내역</b> — ${r[0][0]} ~ ${r[r.length - 1][0]} · ${fmt(r.length)}건 (날짜별로 쌓임)`;
+  }
+}
+
+/* ============ 파일 끌어다 놓기 ============ */
+const fileInput = document.getElementById('fileInput');
+fileInput.onchange = () => { if (fileInput.files[0]) readFile(fileInput.files[0]); fileInput.value = ''; };
+['drop1', 'drop2', 'drop3', 'drop5'].forEach(id => {
+  const el = document.getElementById(id);
+  el.onclick = () => fileInput.click();
+});
+document.getElementById('newFileBtn').onclick = () => fileInput.click();
+// 화면 어디에 놓아도 받기
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.querySelectorAll('.drop').forEach(d => d.classList.add('over')); });
+window.addEventListener('dragleave', e => { if (--dragDepth <= 0) { dragDepth = 0; document.querySelectorAll('.drop').forEach(d => d.classList.remove('over')); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0;
+  document.querySelectorAll('.drop').forEach(d => d.classList.remove('over'));
+  const files = [...e.dataTransfer.files];
+  // 반품 입력 칸이 열려 있을 때 사진을 놓으면 사진으로 넣기
+  if (rtFormOpen() && files.some(f => f.type.startsWith('image/'))) { addFormPhotos(files.filter(f => f.type.startsWith('image/'))); return; }
+  const f = files[0]; if (f) readFile(f);
+});
+
+/* ============ 큰 자료 저장소 (매입내역처럼 많은 자료) ============ */
+const BigStore = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const rq = indexedDB.open('발주재고업무판', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  }));
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('kv', mode), st = tx.objectStore('kv');
+      const rq = fn(st);
+      tx.oncomplete = () => res(rq && rq.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  };
+  return {
+    get: k => run('readonly', st => st.get(k)).catch(() => mem['big_' + k]),
+    set: (k, v) => run('readwrite', st => st.put(v, k)).catch(() => { mem['big_' + k] = v; }),
+  };
+})();
+
+/* ============ 단가 변동 ============ */
+// 저장 모양: { rows: [[날짜, 상품코드, 수량, 단가, 매입처코드, 종류(0 매입·1 반품·2 기타), 순서]],
+//            products: {코드: [상품명, 규격, 단위]}, suppliers: {매입처코드: 매입처명}, seq: 다음 순서번호 }
+let purchase = null, priceChanges = null;
+let pDays = 7, pMode = 'all', pCat = 'all';
+// 농산 구분
+// 1) 상품명에 '#'이 있으면 농산 (시장구매)
+// 2) 맨 앞 분류 글자가 농산·야채·채소·청과면 농산 (AA_, AB_, ▲, ★, [사용금지] 같은 앞 표시는 빼고 봄)
+//    단, 상품명에 '냉동'이 있으면 공산
+// 3) 나머지는 공산
+const NONG_WORDS = ['농산', '야채', '채소', '청과'];
+function headWord(name) {
+  let n = name.trim(), m;
+  while ((m = n.match(/^(\[[^\]]*\]|[A-Z]{2}_|[▲★※@■◆●☆△\s])/))) n = n.slice(m[0].length);
+  return n.split(/[(,\s]/)[0];
+}
+function isNongName(name) {
+  if (name.includes('#')) return true;
+  if (name.includes('냉동')) return false;
+  const h = headWord(name);
+  return NONG_WORDS.some(w => h.startsWith(w));
+}
+const isNong = code => isNongName(purchase.products[code]?.[0] || '');
+const loadPurchase = async () => { purchase = (await BigStore.get('purchase')) || null; priceChanges = null; };
+
+function toISO(v) {
+  const t = txt(v);
+  let m = t.match(/^(\d{2})[-./](\d{1,2})[-./](\d{1,2})$/);
+  if (m) return `20${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = t.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if (/^\d{5}(\.\d+)?$/.test(t)) {   // 엑셀 날짜 숫자
+    const dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 86400000);
+    return dt.toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+async function handlePurchase(aoa, hi, header, fileName) {
+  const c = n => header.indexOf(n);
+  const ci = { date: c('거래일'), kind: c('거래구분'), code: c('상품코드'), name: c('상품명'), spec: c('규격'), unit: c('단위'),
+               qty: c('총수량'), price: c('단가'), supCode: c('거래처코드'), sup: c('거래처') };
+  const data = purchase || { rows: [], products: {}, suppliers: {}, seq: 0 };
+  const fresh = [], dates = new Set();
+  let seq = data.seq || 0, skipped = 0;
+  for (const r of aoa.slice(hi + 1)) {
+    const code = txt(r[ci.code]), date = toISO(r[ci.date]), kindT = txt(r[ci.kind]);
+    if (!code || !date) continue;                     // 소계·총계 줄은 건너뜀
+    if (!kindT.includes('매입')) { skipped++; continue; } // 매출은 저장 안 함
+    const kind = kindT === '매입' ? 0 : (kindT.includes('반품') ? 1 : 2);
+    const sname = txt(r[ci.sup]), scode = txt(r[ci.supCode]) || sname;
+    data.products[code] = [String(r[ci.name] ?? ''), String(r[ci.spec] ?? ''), txt(r[ci.unit])];
+    if (scode) data.suppliers[scode] = sname;
+    fresh.push([date, code, num(r[ci.qty]), num(r[ci.price]), scode, kind, seq++]);
+    dates.add(date);
+  }
+  if (!fresh.length) { showUploadResult(`"${fileName}" 에 매입 자료가 없어요.`, false); return; }
+  const before = new Set(data.rows.map(r => r[0]));
+  const replaced = [...dates].filter(d => before.has(d)).length;
+  data.rows = data.rows.filter(r => !dates.has(r[0])).concat(fresh);   // 같은 날짜는 새 자료로 바꿈
+  data.rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[6] - b[6]);
+  data.seq = seq;
+  const ds = [...dates].sort();
+  await BigStore.set('purchase', data);
+  purchase = data; priceChanges = null;
+  let msg = `<b>매입내역</b> 자료로 저장했어요. ${ds[0]} ~ ${ds[ds.length - 1]} (${ds.length}일), 매입 ${fmt(fresh.length)}건.`;
+  if (replaced) msg += `<br>이미 있던 날짜 ${replaced}일은 새 자료로 바꿨어요.`;
+  if (skipped) msg += `<br>매출 ${fmt(skipped)}건은 단가 비교에 쓰지 않아서 뺐어요.`;
+  showUploadResult(msg, true);
+  toast(`매입 ${fmt(fresh.length)}건 저장했어요`);
+  document.getElementById('pBase').value = '';
+  goPage('price');
+}
+
+// 매입할 때마다 그 상품의 직전 매입가와 비교 (1원 미만 차이는 같은 단가)
+function calcChanges() {
+  if (priceChanges) return priceChanges;
+  const last = {}, out = [];
+  for (const r of purchase ? purchase.rows : []) {
+    const [date, code, qty, price, scode, kind] = r;
+    if (kind !== 0 || !(price > 0)) continue;       // 반품·단가 0원은 비교 안 함
+    const prev = last[code];
+    if (prev && Math.abs(price - prev.price) >= 1) {
+      out.push({ date, code, qty, price, scode, prevPrice: prev.price, prevDate: prev.date, prevSup: prev.scode,
+                 diff: price - prev.price, pct: (price - prev.price) / prev.price * 100 });
+    }
+    last[code] = { price, date, scode };
+  }
+  return priceChanges = out;
+}
+
+const addDays = (iso, n) => { const d = toDate(iso); d.setDate(d.getDate() + n); return toStr(d); };
+const won = n => Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+
+function priceFiltered() {
+  const all = calcChanges();
+  const dates = purchase.rows.length ? [purchase.rows[0][0], purchase.rows[purchase.rows.length - 1][0]] : ['', ''];
+  const base = document.getElementById('pBase').value || dates[1];
+  const from = addDays(base, -(pDays - 1));
+  const qs = document.getElementById('pSup').value.trim().toLowerCase();
+  const qi = document.getElementById('pItem').value.trim().toLowerCase();
+  const inRange = all.filter(c => c.date >= from && c.date <= base
+    && (pCat === 'all' || (pCat === 'nong') === isNong(c.code))
+    && (!qs || (purchase.suppliers[c.scode] || c.scode).toLowerCase().includes(qs))
+    && (!qi || c.code.toLowerCase().includes(qi) || (purchase.products[c.code]?.[0] || '').toLowerCase().includes(qi)));
+  return { inRange, base, from, dates };
+}
+
+function renderPrice() {
+  const has = purchase && purchase.rows.length;
+  document.getElementById('priceEmpty').style.display = has ? 'none' : '';
+  document.getElementById('priceMain').style.display = has ? '' : 'none';
+  if (!has) return;
+  const { inRange, base, from, dates } = priceFiltered();
+  if (!document.getElementById('pBase').value) document.getElementById('pBase').value = base;
+  document.querySelectorAll('#pDays button').forEach(b => b.classList.toggle('on', +b.dataset.d === pDays));
+  document.querySelectorAll('#pCats button').forEach(b => b.classList.toggle('on', b.dataset.c === pCat));
+  const up = inRange.filter(c => c.diff > 0), down = inRange.filter(c => c.diff < 0);
+  document.getElementById('pUp').textContent = `▲ 인상 ${up.length}건`;
+  document.getElementById('pDown').textContent = `▼ 인하 ${down.length}건`;
+  document.getElementById('pAll').textContent = `전체 ${inRange.length}건`;
+  ['pAll', 'pUp', 'pDown'].forEach(id => document.getElementById(id).classList.toggle('sel', id === { all: 'pAll', up: 'pUp', down: 'pDown' }[pMode]));
+  document.getElementById('pRange').textContent = pDays === 1 ? base : `${from} ~ ${base}`;
+  document.getElementById('pInfo').textContent = `저장된 매입 자료: ${dates[0]} ~ ${dates[1]} · ${fmt(purchase.rows.length)}건`;
+  const list = (pMode === 'up' ? up : pMode === 'down' ? down : inRange).slice()
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : Math.abs(b.pct) - Math.abs(a.pct));
+  const SHOW = 500;
+  document.getElementById('pBody').innerHTML = list.slice(0, SHOW).map(c => {
+    const p = purchase.products[c.code] || ['', '', ''];
+    const sup = purchase.suppliers[c.scode] || c.scode;
+    const otherSup = c.prevSup !== c.scode ? `<br><span class="code">${esc(shortName(purchase.suppliers[c.prevSup] || c.prevSup))}</span>` : '';
+    const cls = c.diff > 0 ? 'up' : 'down', sign = c.diff > 0 ? '+' : '';
+    return `<tr class="${cls}">
+      <td class="nowrap">${c.date.slice(5).replace('-', '/')}</td>
+      <td class="sup" title="${esc(sup)}">${esc(shortName(sup))}</td>
+      <td class="codecell">${esc(c.code)}</td>
+      <td class="l">${esc(p[0])}<br><span class="code">${esc(p[1])}</span></td>
+      <td>${won(c.prevPrice)}<br><span class="code">${c.prevDate.slice(5).replace('-', '/')}</span>${otherSup}</td>
+      <td class="now">${won(c.price)}</td>
+      <td class="diff">${sign}${won(c.diff)}<br><span>${sign}${c.pct.toFixed(1)}%</span></td>
+      <td>${fmt(c.qty)}</td></tr>`;
+  }).join('') || `<tr><td colspan="8" style="text-align:center;padding:30px" class="muted">이 기간에 단가가 바뀐 매입이 없어요.</td></tr>`;
+  document.getElementById('pMore').textContent = list.length > SHOW ? `${fmt(list.length)}건 중 ${SHOW}건만 보여요. 기간을 줄이거나 검색해 보세요. (엑셀로 열기에는 모두 들어가요)` : '';
+}
+
+document.querySelectorAll('#pDays button').forEach(b => b.onclick = () => { pDays = +b.dataset.d; renderPrice(); });
+document.getElementById('pBase').onchange = renderPrice;
+document.querySelectorAll('#pCats button').forEach(b => b.onclick = () => { pCat = b.dataset.c; renderPrice(); });
+document.getElementById('pSup').oninput = renderPrice;
+document.getElementById('pItem').oninput = renderPrice;
+document.getElementById('pAll').onclick = () => { pMode = 'all'; renderPrice(); };
+document.getElementById('pUp').onclick = () => { pMode = 'up'; renderPrice(); };
+document.getElementById('pDown').onclick = () => { pMode = 'down'; renderPrice(); };
+document.getElementById('pNewFile').onclick = () => fileInput.click();
+document.getElementById('pExcel').onclick = () => {
+  const { inRange, base, from } = priceFiltered();
+  const list = (pMode === 'up' ? inRange.filter(c => c.diff > 0) : pMode === 'down' ? inRange.filter(c => c.diff < 0) : inRange).slice()
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : Math.abs(b.pct) - Math.abs(a.pct));
+  if (!list.length) { toast('보여 줄 단가 변동이 없어요'); return; }
+  const data = [['거래일', '매입처', '상품코드', '상품명', '규격', '이전 단가', '이전 매입일', '이번 단가', '차이', '차이(%)', '수량'].map(v => ({ v, s: 1 }))];
+  list.forEach(c => {
+    const p = purchase.products[c.code] || ['', '', ''], st = c.diff > 0 ? 3 : 4;
+    data.push([c.date, purchase.suppliers[c.scode] || c.scode, String(c.code), p[0], p[1], c.prevPrice, c.prevDate,
+               { v: c.price, s: st }, { v: Math.round(c.diff * 100) / 100, s: st }, { v: Math.round(c.pct * 10) / 10, s: st }, c.qty]);
+  });
+  const catName = { all: '', gong: '_공산', nong: '_농산' }[pCat];
+  XL.write(`단가변동${catName}_${from}_${base}.xlsx`, '단가변동', data, [11, 30, 11, 40, 12, 10, 11, 10, 9, 8, 7]);
+  toast('엑셀 파일을 열어요');
+};
+
+/* ============ 반품 예정 ============ */
+// 저장 모양: [{ id, code, name, spec, sup, qty, qunit, reason, memo, photos: [사진], addedAt, done, doneAt }]
+let returns = [], rtEdit = null, rtShowDone = false;
+const REASONS = ['판매부진', '유통기한', '불량', '파손', '오배송', '기타'];
+const loadReturns = async () => { returns = (await BigStore.get('returns')) || []; };
+const saveReturns = () => BigStore.set('returns', returns);
+const nowStr = () => { const d = new Date(); return toStr(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+// 상품 찾기용 목록: 매입내역 + 발주 화면 자료
+let rtIndex = null;
+function buildIndex() {
+  const idx = {};
+  const add = (code, name, spec, unit) => { if (!idx[code]) idx[code] = { code, name, spec: spec || '', unit: unit || '', sups: {} }; return idx[code]; };
+  if (purchase) {
+    for (const [code, p] of Object.entries(purchase.products)) add(code, p[0], p[1], p[2]);
+    for (const [date, code, qty, price, scode, kind] of purchase.rows) {
+      if (kind !== 0 || !idx[code]) continue;
+      idx[code].sups[purchase.suppliers[scode] || scode] = date;   // 매입처별 마지막 매입일
+    }
+  }
+  for (const [s, v] of Object.entries(stock)) for (const r of v.rows) {
+    const it = add(r.code, r.name, r.spec, r.unit);
+    if (!it.sups[s]) it.sups[s] = '0';
+  }
+  rtIndex = idx;
+}
+function searchProducts(q) {
+  q = q.trim().toLowerCase(); if (!q) return [];
+  const words = q.split(/\s+/);
+  const out = [];
+  for (const it of Object.values(rtIndex)) {
+    const hay = (it.code + ' ' + it.name).toLowerCase();
+    if (words.every(w => hay.includes(w))) { out.push(it); if (out.length >= 30) break; }
+  }
+  return out;
+}
+
+function renderReturn() {
+  buildIndex();
+  const n = Object.keys(rtIndex).length;
+  document.getElementById('rtHint').textContent = n
+    ? `상품 ${fmt(n)}개 중에서 찾아요.`
+    : '찾을 상품 자료가 없어요. 데이터 올리기에서 매입/매출내역서를 올리면 찾을 수 있어요. (없으면 "직접 적기"로 넣어도 돼요)';
+  renderRtList();
+}
+document.getElementById('rtSearch').oninput = e => {
+  const list = searchProducts(e.target.value);
+  document.getElementById('rtResults').innerHTML = list.map(it =>
+    `<div class="res" data-code="${esc(it.code)}">${esc(it.name)} <small>${esc(it.spec)} · ${esc(it.code)}</small></div>`).join('')
+    || (e.target.value.trim() ? '<div class="muted" style="padding:10px">찾는 상품이 없어요.</div>' : '');
+};
+document.getElementById('rtResults').onclick = e => {
+  const r = e.target.closest('.res'); if (!r) return;
+  openForm({ code: r.dataset.code });
+};
+document.getElementById('rtManual').onclick = () => openForm({ manual: true });
+
+// 입력 칸 열기 (새로 넣기 또는 고치기)
+let formPhotos = [], formReason = '', formUnit = '';
+function openForm(o) {
+  const old = o.id ? returns.find(x => x.id === o.id) : null;
+  const it = old ? (rtIndex[old.code] || null) : (o.code ? rtIndex[o.code] : null);
+  rtEdit = { id: old ? old.id : null, code: old ? old.code : (it ? it.code : ''), manual: old ? !it : !!o.manual };
+  document.getElementById('rtFManual').style.display = rtEdit.manual ? '' : 'none';
+  document.getElementById('rtFName').innerHTML = rtEdit.manual ? (old ? '반품 고치기' : '직접 적기')
+    : `${esc(it.name)} <span class="muted">${esc(it.spec)} · ${esc(it.code)}</span>`;
+  document.getElementById('rtMName').value = old ? old.name : '';
+  document.getElementById('rtMCode').value = old ? old.code : '';
+  // 매입처: 최근에 매입한 곳부터
+  const sups = it ? Object.entries(it.sups).sort((a, b) => b[1] < a[1] ? -1 : 1).map(x => x[0]) : [];
+  const cur = old ? old.sup : sups[0] || '';
+  if (cur && !sups.includes(cur)) sups.unshift(cur);
+  const sel = document.getElementById('rtSup');
+  sel.innerHTML = sups.map(s => `<option value="${esc(s)}">${esc(shortName(s))}</option>`).join('') + '<option value="__직접">직접 적기…</option>';
+  sel.value = cur || '__직접';
+  document.getElementById('rtSupText').value = '';
+  document.getElementById('rtSupText').style.display = sel.value === '__직접' ? '' : 'none';
+  document.getElementById('rtQty').value = old ? old.qty : '';
+  const u = (it && it.unit || '').toUpperCase();
+  formUnit = old ? old.qunit : (u === 'EA' ? '개' : u === 'BOX' ? '박스' : u ? it.unit : '박스');
+  const units = [...new Set(['박스', '개', formUnit])];
+  document.getElementById('rtUnits').innerHTML = units.map(x => `<button class="btn pick ${x === formUnit ? 'on' : ''}" data-u="${esc(x)}">${esc(x)}</button>`).join(' ');
+  formReason = old ? old.reason : '';
+  drawReasons();
+  document.getElementById('rtMemo').value = old ? old.memo : '';
+  document.getElementById('rtExp').value = old ? (old.exp || '') : '';
+  formPhotos = old ? [...old.photos] : [];
+  drawThumbs();
+  document.getElementById('rtForm').style.display = '';
+  document.getElementById('rtFind').style.display = 'none';
+  document.getElementById('rtForm').scrollIntoView({ block: 'start' });
+  setTimeout(() => (rtEdit.manual && !old ? document.getElementById('rtMName') : document.getElementById('rtQty')).focus(), 50);
+}
+function closeForm() {
+  rtEdit = null;
+  document.getElementById('rtForm').style.display = 'none';
+  document.getElementById('rtFind').style.display = '';
+  document.getElementById('rtSearch').value = '';
+  document.getElementById('rtResults').innerHTML = '';
+}
+function drawReasons() {
+  document.getElementById('rtReasons').innerHTML = REASONS.map(x => `<button class="btn pick ${x === formReason ? 'on' : ''}" data-r="${x}">${x}</button>`).join('');
+}
+document.getElementById('rtReasons').onclick = e => { const b = e.target.closest('[data-r]'); if (b) { formReason = b.dataset.r; drawReasons(); } };
+document.getElementById('rtUnits').onclick = e => {
+  const b = e.target.closest('[data-u]'); if (!b) return;
+  formUnit = b.dataset.u; document.querySelectorAll('#rtUnits .pick').forEach(x => x.classList.toggle('on', x === b));
+};
+document.getElementById('rtSup').onchange = e => document.getElementById('rtSupText').style.display = e.target.value === '__직접' ? '' : 'none';
+
+// 사진: 너무 크지 않게 줄여서 저장
+const thumbURL = new WeakMap();
+const urlOf = b => { if (!thumbURL.has(b)) thumbURL.set(b, URL.createObjectURL(b)); return thumbURL.get(b); };
+async function shrinkPhoto(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
+  } catch (e) { return file; }
+}
+const rtFormOpen = () => document.getElementById('page-return').style.display !== 'none' && document.getElementById('rtForm').style.display !== 'none';
+async function addFormPhotos(files) {
+  for (const f of files) formPhotos.push(await shrinkPhoto(f));
+  drawThumbs(); toast(`사진 ${files.length}장을 넣었어요`);
+}
+document.getElementById('rtPhoto').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; addFormPhotos(fs); };
+// 카톡 PC 등에서 사진 복사 → 입력 칸이 열린 상태에서 Ctrl+V
+document.addEventListener('paste', e => {
+  if (!rtFormOpen()) return;
+  const imgs = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (imgs.length) { e.preventDefault(); addFormPhotos(imgs); }
+});
+function drawThumbs() {
+  document.getElementById('rtThumbs').innerHTML = formPhotos.map((b, i) => `<span class="ph"><img src="${urlOf(b)}"><b data-i="${i}" title="사진 빼기">×</b></span>`).join('');
+}
+document.getElementById('rtThumbs').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { formPhotos.splice(+b.dataset.i, 1); drawThumbs(); } };
+
+document.getElementById('rtCancel').onclick = closeForm;
+document.getElementById('rtSave').onclick = async () => {
+  const qty = Number(document.getElementById('rtQty').value);
+  let sup = document.getElementById('rtSup').value;
+  if (sup === '__직접') sup = document.getElementById('rtSupText').value.trim();
+  let code = rtEdit.code, name, spec = '';
+  if (rtEdit.manual) {
+    name = document.getElementById('rtMName').value.trim(); code = document.getElementById('rtMCode').value.trim();
+    if (!name) { toast('상품명을 적어 주세요'); return; }
+  } else { name = rtIndex[code].name; spec = rtIndex[code].spec; }
+  if (!sup) { toast('매입처를 골라 주세요'); return; }
+  if (!(qty > 0)) { toast('수량을 적어 주세요'); return; }
+  const rec = { code, name, spec, sup, qty, qunit: formUnit, reason: formReason, exp: document.getElementById('rtExp').value, memo: document.getElementById('rtMemo').value.trim(), photos: formPhotos };
+  if (rtEdit.id) Object.assign(returns.find(x => x.id === rtEdit.id), rec);
+  else returns.push({ id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...rec, addedAt: nowStr(), done: false });
+  await saveReturns();
+  toast(rtEdit.id ? '고쳤어요' : `반품 목록에 넣었어요 (${shortName(sup)})`);
+  closeForm(); renderRtList();
+};
+
+// 매입처별 목록
+function groupBySup(list) {
+  const g = {};
+  for (const r of list) (g[r.sup] = g[r.sup] || []).push(r);
+  return Object.entries(g).sort((a, b) => shortName(a[0]).localeCompare(shortName(b[0]), 'ko'));
+}
+function itemHTML(r, i, done) {
+  return `<div class="rt-item" data-id="${r.id}">
+    <div class="no">${i + 1}</div>
+    <div class="body">
+      <div class="nm cp" data-copy="${esc(r.name)}" title="눌러서 복사">${esc(r.name)}</div>
+      <div class="muted">${r.code ? `<span class="cp" data-copy="${esc(r.code)}" title="눌러서 복사">${esc(r.code)}</span> · ` : ''}${esc(r.spec)}</div>
+      <div style="margin-top:4px">${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}${r.exp ? `<span class="why">유통기한 ${esc(r.exp)}</span>` : ''}${esc(r.memo)}</div>
+      ${r.photos.length ? `<div class="thumbs" style="margin-top:6px">${r.photos.map(b => `<img src="${urlOf(b)}">`).join('')}</div>` : ''}
+      <div class="muted" style="margin-top:4px">${done ? `반품 완료 ${esc(r.doneAt)}` : `적은 때 ${esc(r.addedAt)}`}</div>
+    </div>
+    <div style="text-align:right">
+      <div class="qty">${fmt(r.qty)}${esc(r.qunit)}</div>
+      ${done ? `<button class="btn small" data-act="undo" style="margin-top:6px">되돌리기</button>`
+             : `<button class="btn small" data-act="edit" style="margin-top:6px">고치기</button><br><button class="btn small" data-act="del" style="margin-top:4px">빼기</button>`}
+    </div></div>`;
+}
+function renderRtList() {
+  const open = returns.filter(r => !r.done);
+  document.getElementById('rtList').innerHTML = open.length ? groupBySup(open).map(([sup, list]) => `
+    <div class="card rt-sup" data-sup="${esc(sup)}">
+      <div class="row" style="justify-content:space-between">
+        <h3>${esc(shortName(sup))} <span class="muted">${list.length}품목</span></h3>
+        <div class="row" style="gap:6px">
+          <button class="btn main" data-act="img">카톡용 사진</button>
+          <button class="btn" data-act="done">반품 완료</button>
+        </div>
+      </div>
+      ${list.map((r, i) => itemHTML(r, i, false)).join('')}
+    </div>`).join('')
+    : '<div class="card soon" style="padding:30px">반품 예정인 상품이 없어요.<br><span class="muted">위에서 상품을 찾아 넣어 주세요.</span></div>';
+  const done = returns.filter(r => r.done);
+  const btn = document.getElementById('rtDoneBtn');
+  btn.textContent = rtShowDone ? '반품 완료한 것 숨기기' : `반품 완료한 것 보기 (${done.length})`;
+  btn.style.display = done.length ? '' : 'none';
+  document.getElementById('rtDoneList').innerHTML = rtShowDone && done.length
+    ? groupBySup(done.sort((a, b) => b.doneAt < a.doneAt ? -1 : 1)).map(([sup, list]) => `<div class="card rt-done"><h3 style="margin:0">${esc(shortName(sup))} <span class="muted">반품 완료 ${list.length}품목</span></h3>${list.map((r, i) => itemHTML(r, i, true)).join('')}</div>`).join('')
+    : '';
+}
+document.getElementById('rtDoneBtn').onclick = () => { rtShowDone = !rtShowDone; renderRtList(); };
+document.getElementById('page-return').addEventListener('click', async e => {
+  const cp = e.target.closest('.rt-item .cp');
+  if (cp) { await copyText(cp.dataset.copy); toast(`복사했어요: ${cp.dataset.copy}`); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const item = b.closest('.rt-item'), r = item && returns.find(x => x.id === item.dataset.id);
+  const sup = b.closest('[data-sup]')?.dataset.sup;
+  const act = b.dataset.act;
+  if (act === 'edit') openForm({ id: r.id });
+  else if (act === 'del') {
+    if (!confirm(`"${r.name}" 을(를) 반품 목록에서 뺄까요?`)) return;
+    returns = returns.filter(x => x !== r); await saveReturns(); renderRtList(); toast('목록에서 뺐어요');
+  } else if (act === 'undo') { r.done = false; delete r.doneAt; await saveReturns(); renderRtList(); toast('반품 예정으로 되돌렸어요'); }
+  else if (act === 'done') {
+    const list = returns.filter(x => !x.done && x.sup === sup);
+    if (!confirm(`${shortName(sup)} ${list.length}품목을 반품 완료로 옮길까요?\n(아래 "반품 완료한 것 보기"에서 다시 볼 수 있어요)`)) return;
+    const t = nowStr(); list.forEach(x => { x.done = true; x.doneAt = t; });
+    await saveReturns(); renderRtList(); toast('반품 완료로 옮겼어요');
+  } else if (act === 'img') sendReturnImage(sup);
+});
+
+// 매입처별 반품 요청서 사진 (사진이 있는 상품은 아래에 번호와 함께 붙임)
+async function drawReturnImage(sup) {
+  const rows = returns.filter(x => !x.done && x.sup === sup);
+  const F = '"Malgun Gothic","맑은 고딕",sans-serif';
+  const d = new Date(), wd = '일월화수목금토'[d.getDay()];
+  const title = `반품 요청  ${shortName(sup)}`;
+  const sub = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일(${wd})`;
+  const qtyText = r => `${fmt(r.qty)}${r.qunit}`;
+  const whyText = r => [r.reason, r.exp ? '유통기한 ' + r.exp : '', r.memo].filter(Boolean).join(' · ');
+  const m = document.createElement('canvas').getContext('2d');
+  m.font = `16px ${F}`;
+  const nameW = Math.max(200, ...rows.map(r => m.measureText(r.name).width)) + 24;
+  const codeW = Math.max(100, ...rows.map(r => m.measureText(r.code).width)) + 24;
+  const whyW = Math.max(90, ...rows.map(r => m.measureText(whyText(r)).width)) + 24;
+  m.font = `bold 17px ${F}`;
+  const qtyW = Math.max(80, ...rows.map(r => m.measureText(qtyText(r)).width)) + 28;
+  const numW = 54, pad = 24, rowH = 38, headH = 40;
+  const tableW = numW + codeW + nameW + qtyW + whyW;
+  m.font = `bold 24px ${F}`;
+  const W = Math.max(tableW, m.measureText(title).width, 560) + pad * 2;
+  const top = 96, tableEnd = top + headH + rows.length * rowH;
+  // 사진 자리 계산 (한 줄에 2장)
+  const pics = [];
+  for (let i = 0; i < rows.length; i++) for (const b of rows[i].photos) {
+    try { pics.push({ no: i + 1, name: rows[i].name, bmp: await createImageBitmap(b) }); } catch (e) {}
+  }
+  const cellW = (W - pad * 3) / 2, capH = 28;
+  let y = tableEnd + 56;
+  const placed = [];
+  for (let i = 0; i < pics.length; i += 2) {
+    const pair = pics.slice(i, i + 2);
+    const hs = pair.map(p => p.bmp.height * cellW / p.bmp.width);
+    const h = Math.min(Math.max(...hs), cellW * 1.4);
+    pair.forEach((p, k) => placed.push({ ...p, x: pad + k * (cellW + pad), y, w: cellW, h }));
+    y += capH + h + 16;
+  }
+  const H = (pics.length ? y + 30 : tableEnd + 64);
+  const scale = 2, cv = document.createElement('canvas');
+  cv.width = W * scale; cv.height = H * scale;
+  const g = cv.getContext('2d'); g.scale(scale, scale);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.textBaseline = 'middle';
+  g.fillStyle = '#7a3b00'; g.font = `bold 24px ${F}`; g.fillText(title, pad, 36);
+  g.fillStyle = '#50606f'; g.font = `15px ${F}`; g.fillText(sub, pad, 68);
+  const xs = [pad]; [numW, codeW, nameW, qtyW, whyW].forEach(w => xs.push(xs[xs.length - 1] + w));
+  g.fillStyle = '#9a4d00'; g.fillRect(pad, top, tableW, headH);
+  g.fillStyle = '#ffffff'; g.font = `bold 15px ${F}`;
+  ['번호', '상품코드', '상품명', '수량', '사유'].forEach((h, k) => {
+    g.textAlign = k === 2 || k === 4 ? 'left' : 'center';
+    g.fillText(h, k === 2 || k === 4 ? xs[k] + 12 : (xs[k] + xs[k + 1]) / 2, top + headH / 2);
+  });
+  rows.forEach((r, i) => {
+    const ry = top + headH + i * rowH, cy = ry + rowH / 2;
+    g.fillStyle = i % 2 ? '#fbf6f0' : '#ffffff'; g.fillRect(pad, ry, tableW, rowH);
+    g.fillStyle = '#e3d6c8'; g.fillRect(pad, ry + rowH - 1, tableW, 1);
+    g.fillStyle = '#6b7785'; g.font = `15px ${F}`; g.textAlign = 'center'; g.fillText(String(i + 1), (xs[0] + xs[1]) / 2, cy);
+    g.fillStyle = '#1f2933'; g.font = `16px ${F}`; g.fillText(r.code, (xs[1] + xs[2]) / 2, cy);
+    g.textAlign = 'left'; g.fillText(r.name, xs[2] + 12, cy);
+    g.fillStyle = '#c0392b'; g.font = `bold 17px ${F}`; g.textAlign = 'right'; g.fillText(qtyText(r), xs[4] - 14, cy);
+    g.fillStyle = '#50606f'; g.font = `16px ${F}`; g.textAlign = 'left'; g.fillText(whyText(r), xs[4] + 12, cy);
+  });
+  g.fillStyle = '#d5c4b2';
+  xs.slice(1, -1).forEach(x => g.fillRect(x, top, 1, headH + rows.length * rowH));
+  g.strokeStyle = '#9a4d00'; g.lineWidth = 1.5; g.strokeRect(pad, top, tableW, headH + rows.length * rowH);
+  g.fillStyle = '#24364b'; g.font = `bold 17px ${F}`; g.textAlign = 'right';
+  g.fillText(`총 ${rows.length}품목`, pad + tableW, tableEnd + 28);
+  // 사진
+  g.textAlign = 'left';
+  for (const p of placed) {
+    g.fillStyle = '#24364b'; g.font = `bold 15px ${F}`;
+    g.fillText(`${p.no}. ${p.name}`.slice(0, 40), p.x, p.y + capH / 2 - 2);
+    const k = Math.min(p.w / p.bmp.width, p.h / p.bmp.height);
+    const w = p.bmp.width * k, h = p.bmp.height * k;
+    g.drawImage(p.bmp, p.x + (p.w - w) / 2, p.y + capH, w, h);
+    g.strokeStyle = '#c5ced8'; g.lineWidth = 1; g.strokeRect(p.x + (p.w - w) / 2, p.y + capH, w, h);
+  }
+  return { canvas: cv, count: rows.length, pics: pics.length };
+}
+async function sendReturnImage(sup) {
+  const fname = `반품요청_${shortName(sup).replace(/[\\/:*?"<>|()]/g, '').trim()}.png`;
+  const drawn = drawReturnImage(sup);
+  const blobP = drawn.then(({ canvas }) => new Promise(res => canvas.toBlob(res, 'image/png')));
+  const touch = matchMedia('(pointer: coarse)').matches;
+  // 휴대폰: 공유 창을 열어서 카톡으로 바로 보내기
+  if (touch && navigator.canShare) {
+    try {
+      const file = new File([await blobP], fname, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: fname }); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  // 컴퓨터: 사진 복사 → 카톡 대화창에 Ctrl+V
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobP })]);
+    const { count, pics } = await drawn;
+    toast(`반품 요청서 사진을 복사했어요 (${count}품목${pics ? `, 사진 ${pics}장 포함` : ''}) · 카톡 대화창에 Ctrl+V 하세요`);
+  } catch (e) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await blobP); a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('사진 파일로 받았어요 · 카톡에 끌어다 놓으세요');
+  }
+}
+
+// 예전 반품예정 엑셀 불러오기 (등록일, 매입처, 상품코드, 상품명, 반품예정, 반품사유, 유통기한, 상태, 비고)
+async function importReturns(aoa, hi, header, fileName) {
+  await loadReturns(); buildIndex();
+  const c = n => header.indexOf(n);
+  const key = r => [r.addedAt.slice(0, 10), r.sup, r.code, r.qty].join('|');
+  const have = new Set(returns.map(key));
+  let added = 0, same = 0;
+  for (const row of aoa.slice(hi + 1)) {
+    const code = txt(row[c('상품코드')]), name = txt(row[c('상품명')]), sup = txt(row[c('매입처')]);
+    const qty = num(row[c('반품예정')]);
+    if (!name || !sup || !(qty > 0)) continue;
+    const d = txt(row[c('등록일')]).replace(/\D/g, '');
+    const addedAt = d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : toStr(new Date());
+    const it = rtIndex[code], u = (it?.unit || '').toUpperCase();
+    const status = c('상태') >= 0 ? txt(row[c('상태')]) : '';
+    const rec = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 8), code, name, spec: it?.spec || '', sup, qty,
+      qunit: u === 'BOX' ? '박스' : u === 'EA' || !u ? '개' : it.unit,
+      reason: c('반품사유') >= 0 ? txt(row[c('반품사유')]) : '', exp: c('유통기한') >= 0 ? toISO(row[c('유통기한')]) || '' : '',
+      memo: c('비고') >= 0 ? txt(row[c('비고')]) : '', photos: [], addedAt, done: /완료/.test(status) };
+    if (rec.done) rec.doneAt = addedAt;
+    if (have.has(key(rec))) { same++; continue; }
+    have.add(key(rec)); returns.push(rec); added++;
+  }
+  await saveReturns();
+  showUploadResult(`<b>반품 예정</b> 목록으로 ${fmt(added)}품목을 불러왔어요.${same ? ` (이미 있던 ${same}품목은 건너뛰었어요)` : ''}`, true);
+  toast(`반품 예정 ${added}품목을 불러왔어요`);
+  goPage('return');
+}
+document.getElementById('rtExcel').onclick = () => {
+  const list = returns.filter(r => !r.done);
+  if (!list.length) { toast('반품 예정인 상품이 없어요'); return; }
+  const data = [['등록일', '매입처', '상품코드', '상품명', '반품예정', '단위', '반품사유', '유통기한', '사진', '비고'].map(v => ({ v, s: 1 }))];
+  groupBySup(list).forEach(([sup, rows]) => rows.forEach(r =>
+    data.push([r.addedAt.slice(0, 10), sup, String(r.code), r.name, r.qty, r.qunit, r.reason, r.exp || '', r.photos.length ? r.photos.length + '장' : '', r.memo])));
+  const d = new Date(), ymd = toStr(d).replace(/-/g, '');
+  XL.write(`반품예정_${ymd}.xlsx`, '반품예정', data, [11, 34, 11, 44, 9, 6, 10, 11, 6, 24]);
+  toast('엑셀 파일을 열어요');
+};
+
+// 휴대폰 ↔ 컴퓨터 목록 넘기기 (사진까지 글자 파일 하나로)
+const SEND_MARK = '반품업무판목록1\n';
+const isPhone = matchMedia('(pointer: coarse)').matches;
+document.getElementById('rtSend').textContent = isPhone ? '📤 컴퓨터로 보내기' : '📤 휴대폰으로 보내기';
+const blobToData = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+document.getElementById('rtSend').onclick = async () => {
+  const list = returns.filter(r => !r.done);
+  if (!list.length) { toast('보낼 반품 예정 상품이 없어요'); return; }
+  const items = [];
+  for (const r of list) items.push({ ...r, photos: await Promise.all(r.photos.map(blobToData)) });
+  const d = new Date();
+  const fname = `반품목록_${toStr(d).replace(/-/g, '')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.txt`;
+  const file = new File([SEND_MARK + JSON.stringify({ items })], fname, { type: 'text/plain' });
+  const photoCnt = items.reduce((n, r) => n + r.photos.length, 0);
+  if (isPhone && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: fname }); toast('카톡 "나와의 채팅"으로 보내고, 컴퓨터에서 받은 파일을 업무판에 끌어다 놓으세요'); }
+    catch (e) { if (e.name !== 'AbortError') toast('보내기가 안 됐어요'); }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`${list.length}품목${photoCnt ? `, 사진 ${photoCnt}장` : ''}을 파일로 만들었어요 · 카톡으로 보내세요`);
+};
+async function receiveReturns(text, fileName) {
+  let data;
+  try { data = JSON.parse(text.slice(SEND_MARK.length)); } catch (e) { alert('반품목록 파일이 깨져서 읽지 못했어요.'); return; }
+  await loadReturns();
+  const have = new Map(returns.map(r => [r.id, r]));
+  let added = 0, same = 0;
+  for (const it of data.items || []) {
+    if (have.has(it.id)) { same++; continue; }   // 이미 있는 것은 그대로 둠
+    it.photos = await Promise.all((it.photos || []).map(u => fetch(u).then(x => x.blob())));
+    returns.push(it); added++;
+  }
+  await saveReturns();
+  showUploadResult(`<b>반품 목록</b>을 받았어요. 새로 ${added}품목을 넣었어요.${same ? ` (이미 있던 ${same}품목은 그대로 뒀어요)` : ''}`, true);
+  toast(`반품 목록 ${added}품목을 받았어요`);
+  goPage('return');
+}
+
+/* ============ 월말 실사 ============ */
+// inv: 전산재고 { fileName, uploadedAt, items: { 코드: { code, name, spec, unit, ipsu, loc, pom, sys, sysBox, sysEa, price } } }
+// invCnt: 센 기록 { round, startedAt, data: { 코드: { added, recs: [{ d: 날짜시각, box, ea, qty, sys }] } } }
+// invTemp: 로케이션으로 품온을 못 정하는 상품에 내가 정한 품온 { 코드: '냉동'|'냉장'|'상온' }
+let inv = null, invCnt = { round: '', startedAt: '', data: {} }, invTemp = {};
+let cDay = 0, cMode = 'todo', cShow = 300;
+const loadInv = async () => {
+  inv = (await BigStore.get('inv')) || null;
+  invCnt = (await BigStore.get('invCnt')) || { round: '', startedAt: '', data: {} };
+  invTemp = (await BigStore.get('invTemp')) || {};
+};
+const saveCnt = () => BigStore.set('invCnt', invCnt);
+const DAYS = [
+  { n: '전체', t: '모든 곳', L: '' },
+  { n: '1일차', t: 'A열', L: 'A' },
+  { n: '2일차', t: 'H열 · C열', L: 'HC' },
+  { n: '3일차', t: '냉장 S·M·I·J', L: 'SMIJ' },
+  { n: '4일차', t: '냉동 T·Q·N (마지막)', L: 'TQN' },
+  { n: '5일차', t: '나머지', L: null },
+];
+const locLetter = loc => { const m = String(loc).match(/^([A-Za-z])\d/); return m ? m[1].toUpperCase() : ''; };
+// 품온은 마켓봄 품온이 아니라 로케이션으로 정함
+function tempByLoc(it) {
+  const L = locLetter(it.loc);
+  if (L) {
+    if ('SMIJ'.includes(L)) return '냉장';
+    if ('TQN'.includes(L)) return '냉동';
+    if ('ABCH'.includes(L)) return '상온';
+    return '';
+  }
+  if (/냉동/.test(it.loc)) return '냉동';
+  if (/냉장/.test(it.loc)) return '냉장';
+  if (/상온/.test(it.loc)) return '상온';
+  return '';
+}
+const tempOf = it => tempByLoc(it) || invTemp[it.code] || '';
+const dayOf = it => { const L = locLetter(it.loc); for (let i = 1; i <= 4; i++) if (L && DAYS[i].L.includes(L)) return i; return 5; };
+const cntOf = code => invCnt.data[code];
+const lastRec = code => { const c = cntOf(code); return c && c.recs.length ? c.recs[c.recs.length - 1] : null; };
+const isTarget = it => it.sys !== 0 || !!cntOf(it.code);
+// 재고변동: 다른 날 다시 셌더니 차이(실사-전산)가 바뀐 품목
+function moved(code) {
+  const c = cntOf(code); if (!c || c.recs.length < 2) return false;
+  const a = c.recs[c.recs.length - 2], b = c.recs[c.recs.length - 1];
+  return (a.qty - a.sys) !== (b.qty - b.sys);
+}
+const boxEa = (q, ipsu) => {
+  if (!(ipsu > 1)) return `${fmt(q)}`;
+  const neg = q < 0, a = Math.abs(q), b = Math.floor(a / ipsu), e = a - b * ipsu;
+  return (neg ? '-' : '') + ([b ? `${fmt(b)}박스` : '', e ? `${fmt(e)}개` : ''].filter(Boolean).join(' ') || '0');
+};
+const today = () => toStr(new Date());
+
+async function handleInventory(aoa, hi, header, fileName) {
+  const c = n => header.indexOf(n);
+  const ci = { code: c('상품코드'), name: c('상품명'), spec: c('규격'), unit: c('단위'), ipsu: c('박스입수량'), pom: c('품온정보'),
+               loc: c('로케이션명'), sys: c('재고총수량'), box: c('재고(박스)'), ea: c('재고(낱개)'), price: c('재고단가-부가세포함') };
+  if (ci.ipsu < 0) ci.ipsu = c('입수량');
+  const items = {};
+  for (const r of aoa.slice(hi + 1)) {
+    const code = txt(r[ci.code]);
+    if (!code || code === '총계' || txt(r[ci.name]).startsWith('상품개수')) continue;
+    items[code] = { code, name: String(r[ci.name] ?? ''), spec: txt(r[ci.spec]), unit: txt(r[ci.unit]), ipsu: num(r[ci.ipsu]) || 1,
+                    loc: txt(r[ci.loc]), pom: txt(r[ci.pom]), sys: num(r[ci.sys]), sysBox: num(r[ci.box]), sysEa: num(r[ci.ea]), price: num(r[ci.price]) };
+  }
+  const n = Object.keys(items).length;
+  if (!n) { showUploadResult(`"${fileName}" 에 상품이 없어요.`, false); return; }
+  await loadInv();
+  inv = { fileName, uploadedAt: new Date().toLocaleString('ko-KR'), items };
+  await BigStore.set('inv', inv);
+  if (!invCnt.round) { invCnt = { round: today().slice(0, 7), startedAt: today(), data: {} }; await saveCnt(); }
+  const tgt = Object.values(items).filter(isTarget).length;
+  showUploadResult(`<b>상품별재고현황</b>으로 저장했어요. 상품 ${fmt(n)}개 중 전산재고가 있는 <b>${fmt(tgt)}개</b>가 실사 대상이에요.` +
+    (Object.keys(invCnt.data).length ? '<br>지금까지 센 기록은 그대로 두고, 전산재고만 새 자료로 바꿨어요.' : ''), true);
+  toast('재고 자료를 저장했어요');
+  goPage('count');
+}
+
+// 화면에 보일 품목
+function cntList() {
+  const q = document.getElementById('cSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return Object.values(inv.items).filter(it => {
+    if (!isTarget(it)) return false;
+    if (cDay && dayOf(it) !== cDay) return false;
+    const r = lastRec(it.code);
+    if (cMode === 'todo' && r) return false;
+    if (cMode === 'done' && !r) return false;
+    if (cMode === 'diff' && !(r && r.qty !== it.sys)) return false;
+    if (cMode === 'moved' && !moved(it.code)) return false;
+    if (cMode === 'notemp' && tempOf(it)) return false;
+    if (q.length) { const hay = (it.code + ' ' + it.name + ' ' + it.loc).toLowerCase(); if (!q.every(w => hay.includes(w))) return false; }
+    return true;
+  }).sort((a, b) => a.loc.localeCompare(b.loc, 'ko', { numeric: true }) || a.name.localeCompare(b.name, 'ko'));
+}
+
+function renderCount() {
+  const has = inv && Object.keys(inv.items).length;
+  document.getElementById('cntEmpty').style.display = has ? 'none' : '';
+  document.getElementById('cntMain').style.display = has ? '' : 'none';
+  if (!has) return;
+  renderCountTop();
+  const list = cntList();
+  document.getElementById('cBody').innerHTML = list.slice(0, cShow).map(rowHTML).join('')
+    || '<tr><td colspan="10" style="text-align:center;padding:30px" class="muted">해당하는 품목이 없어요.</td></tr>';
+  const more = document.getElementById('cMore');
+  more.style.display = list.length > cShow ? '' : 'none';
+  more.textContent = `더 보기 (${fmt(list.length - cShow)}개 더)`;
+}
+// 위쪽 숫자와 버튼만 다시 그리기 (표는 그대로)
+function renderCountTop() {
+  const all = Object.values(inv.items).filter(isTarget);
+  const done = all.filter(it => lastRec(it.code)).length;
+  document.getElementById('cProgress').innerHTML = `<small>센 품목</small>${fmt(done)} / ${fmt(all.length)} <small>(${all.length ? Math.round(done / all.length * 100) : 0}%)</small>`;
+  document.getElementById('cInfo').textContent = `실사 ${invCnt.round} (시작 ${invCnt.startedAt}) · 전산재고: ${inv.fileName} · ${inv.uploadedAt} 올림`;
+  document.getElementById('cDays').innerHTML = DAYS.map((d, i) => {
+    const inDay = all.filter(it => !i || dayOf(it) === i), left = inDay.filter(it => !lastRec(it.code)).length;
+    return `<button class="btn day ${i === cDay ? 'sel' : ''}" data-d="${i}">${d.n} · ${esc(d.t)}<br><small>남은 ${fmt(left)} / ${fmt(inDay.length)}</small></button>`;
+  }).join('');
+  const inDay = all.filter(it => !cDay || dayOf(it) === cDay);
+  const cnt = f => inDay.filter(f).length;
+  const modes = [
+    ['todo', '안 센 것', cnt(it => !lastRec(it.code))],
+    ['done', '센 것', cnt(it => lastRec(it.code))],
+    ['diff', '차이 있는 것', cnt(it => { const r = lastRec(it.code); return r && r.qty !== it.sys; })],
+    ['moved', '재고변동', cnt(it => moved(it.code))],
+    ['all', '전체', inDay.length],
+  ];
+  const noTemp = all.filter(it => !tempOf(it)).length;
+  if (noTemp || cMode === 'notemp') modes.push(['notemp', '품온 정하기', noTemp]);
+  document.getElementById('cModes').innerHTML = modes.map(([k, t, n]) => `<button class="btn pf ${k === cMode ? 'sel' : ''}" data-m="${k}">${t} ${fmt(n)}</button>`).join('');
+  document.getElementById('cWarn').innerHTML = noTemp
+    ? `<div class="notice">로케이션으로 품온을 정할 수 없는 품목이 <b>${noTemp}개</b> 있어요 (X열, 일배상품, 시장사입 등). <b>품온 정하기</b>를 눌러 냉동·냉장·상온을 골라 주세요. 한 번 정하면 다음 달에도 기억해요.</div>` : '';
+}
+function rowHTML(it) {
+  const r = lastRec(it.code), t = tempOf(it), fixed = !!tempByLoc(it);
+  const diff = r ? r.qty - it.sys : null;
+  const two = it.ipsu > 1;
+  const again = r && r.d.slice(0, 10) !== today() ? ` <button class="btn small" data-again="${esc(it.code)}" title="같은 수량으로 오늘 다시 센 것으로 저장">그대로</button>` : '';
+  return `<tr class="${r ? 'done' : ''} ${moved(it.code) ? 'moved' : ''}" data-code="${esc(it.code)}">
+    <td class="loc">${esc(it.loc)}</td>
+    <td class="l">${esc(it.name)}<br><span class="code">${esc(it.code)} · ${esc(it.spec)}${cntOf(it.code)?.added ? ' · <b>추가한 상품</b>' : ''}</span></td>
+    <td>${two ? fmt(it.ipsu) : ''}</td>
+    <td>${fmt(it.sys)}${two ? `<br><span class="code">${boxEa(it.sys, it.ipsu)}</span>` : ''}</td>
+    <td>${two ? `<input type="number" class="n" data-k="box" min="0" value="${r ? r.box : ''}">` : ''}</td>
+    <td><input type="number" class="n" data-k="ea" min="0" value="${r ? r.ea : ''}" placeholder="${two ? '' : '수량'}"></td>
+    <td><b>${r ? fmt(r.qty) : ''}</b></td>
+    <td class="${diff < 0 ? 'minus' : diff > 0 ? 'plus' : ''}">${diff === null ? '' : (diff > 0 ? '+' : '') + fmt(diff)}</td>
+    <td class="l nowrap">${r ? esc(r.d.slice(5, 16).replace('-', '/')) : ''}${again}</td>
+    <td class="l">${fixed ? `<span class="tmp ${t}">${t}</span>` : `<select data-temp="${esc(it.code)}"><option value="">미정</option>${['냉동', '냉장', '상온'].map(x => `<option ${x === t ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</td></tr>`;
+}
+// 센 수량 저장: 같은 날 다시 고치면 그날 기록을 고치고, 다른 날이면 새 기록으로 쌓음
+async function saveCount(code, box, ea) {
+  const it = inv.items[code];
+  if (box === '' && ea === '') {   // 둘 다 비우면 오늘 기록 지우기
+    const c = cntOf(code);
+    if (c && c.recs.length && c.recs[c.recs.length - 1].d.slice(0, 10) === today()) c.recs.pop();
+    if (c && !c.recs.length && !c.added) delete invCnt.data[code];
+    await saveCnt(); return;
+  }
+  box = it.ipsu > 1 ? Math.max(0, Number(box) || 0) : 0; ea = Math.max(0, Number(ea) || 0);
+  const rec = { d: today() + ' ' + new Date().toTimeString().slice(0, 5), box, ea, qty: box * it.ipsu + ea, sys: it.sys };
+  const c = invCnt.data[code] || (invCnt.data[code] = { recs: [] });
+  if (c.recs.length && c.recs[c.recs.length - 1].d.slice(0, 10) === today()) c.recs[c.recs.length - 1] = rec; else c.recs.push(rec);
+  if (c.recs.length > 10) c.recs.shift();
+  await saveCnt();
+}
+// 표에서 입력: 그 줄을 벗어나면 저장하고 그 줄만 새로 그림 (다른 칸 입력을 방해하지 않게)
+let rowSave = Promise.resolve();
+document.getElementById('cBody').addEventListener('change', async e => {
+  const tr = e.target.closest('tr[data-code]'); if (!tr) return;
+  if (e.target.dataset.temp !== undefined) {
+    if (e.target.value) invTemp[e.target.dataset.temp] = e.target.value; else delete invTemp[e.target.dataset.temp];
+    await BigStore.set('invTemp', invTemp); renderCountTop(); return;
+  }
+  const box = tr.querySelector('[data-k=box]')?.value ?? '', ea = tr.querySelector('[data-k=ea]').value;
+  rowSave = saveCount(tr.dataset.code, box, ea);
+});
+document.getElementById('cBody').addEventListener('focusout', e => {
+  const tr = e.target.closest('tr[data-code]'); if (!tr) return;
+  setTimeout(async () => {
+    if (tr.contains(document.activeElement)) return;
+    await rowSave;
+    if (!tr.isConnected) return;
+    const tmp = document.createElement('tbody'); tmp.innerHTML = rowHTML(inv.items[tr.dataset.code]);
+    tr.replaceWith(tmp.firstElementChild);
+    renderCountTop();
+  }, 0);
+});
+document.getElementById('cBody').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input.n')) return;
+  e.preventDefault();
+  const ins = [...document.querySelectorAll('#cBody input.n')], i = ins.indexOf(e.target);
+  if (ins[i + 1]) ins[i + 1].focus(); else e.target.blur();
+});
+document.getElementById('cBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-again]'); if (!b) return;
+  const r = lastRec(b.dataset.again); await saveCount(b.dataset.again, r.box, r.ea); renderCount(); toast('오늘 다시 센 것으로 저장했어요');
+});
+document.getElementById('cDays').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { cDay = +b.dataset.d; cShow = 300; renderCount(); } };
+document.getElementById('cModes').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { cMode = b.dataset.m; if (cMode === 'notemp') cDay = 0; cShow = 300; renderCount(); } };
+document.getElementById('cSearch').oninput = () => { cShow = 300; renderCount(); };
+document.getElementById('cMore').onclick = () => { cShow += 300; renderCount(); };
+document.getElementById('cNewFile').onclick = () => fileInput.click();
+document.getElementById('cNewRound').onclick = async () => {
+  const n = Object.keys(invCnt.data).length;
+  if (!confirm(`새 실사를 시작할까요?\n지금까지 센 기록 ${fmt(n)}품목이 비워져요. (보고서 엑셀을 먼저 받아 두세요)`)) return;
+  invCnt = { round: today().slice(0, 7), startedAt: today(), data: {} }; await saveCnt(); cMode = 'todo'; renderCount(); toast('새 실사를 시작했어요');
+};
+// 재고 0인 상품 추가
+document.getElementById('cAddBtn').onclick = () => { const b = document.getElementById('cAddBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; document.getElementById('cAddSearch').focus(); };
+document.getElementById('cAddSearch').oninput = e => {
+  const q = e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const res = q.length ? Object.values(inv.items).filter(it => !isTarget(it) && q.every(w => (it.code + ' ' + it.name).toLowerCase().includes(w))).slice(0, 20) : [];
+  document.getElementById('cAddResults').innerHTML = res.map(it => `<div class="res" data-code="${esc(it.code)}">${esc(it.name)} <small>${esc(it.spec)} · ${esc(it.code)} · ${esc(it.loc)}</small></div>`).join('')
+    || (q.length ? '<div class="muted" style="padding:8px">찾는 상품이 없어요. (이미 실사 목록에 있는 상품은 위 찾기 칸에서 찾으세요)</div>' : '');
+};
+document.getElementById('cAddResults').onclick = async e => {
+  const r = e.target.closest('.res'); if (!r) return;
+  invCnt.data[r.dataset.code] = { added: true, recs: [] }; await saveCnt();
+  document.getElementById('cAddSearch').value = ''; document.getElementById('cAddResults').innerHTML = ''; document.getElementById('cAddBox').style.display = 'none';
+  cMode = 'all'; cDay = 0; document.getElementById('cSearch').value = r.dataset.code; renderCount();
+  toast('실사 목록에 넣었어요 · 수량을 적어 주세요');
+};
+
+// 한 품목씩 세기 (휴대폰용 큰 화면)
+let oList = [], oIdx = 0;
+document.getElementById('cOneBtn').onclick = () => {
+  oList = cntList().map(it => it.code);
+  if (!oList.length) { toast('셀 품목이 없어요'); return; }
+  oIdx = 0;
+  document.getElementById('cOne').style.display = 'block'; drawOne();
+};
+function drawOne() {
+  const it = inv.items[oList[oIdx]], r = lastRec(it.code), two = it.ipsu > 1;
+  document.getElementById('oPos').textContent = `${DAYS[cDay].n} · ${oIdx + 1} / ${oList.length}`;
+  document.getElementById('oLoc').textContent = it.loc || '로케이션 없음';
+  document.getElementById('oName').textContent = it.name;
+  document.getElementById('oSub').textContent = `${it.code} · ${it.spec}${two ? ` · 입수 ${it.ipsu}` : ''}`;
+  document.getElementById('oSys').textContent = `전산재고 ${boxEa(it.sys, it.ipsu)}${two ? ` (총 ${fmt(it.sys)})` : ''}`;
+  document.getElementById('oBoxWrap').style.display = two ? '' : 'none';
+  document.getElementById('oEaLabel').textContent = two ? '낱개' : '수량';
+  document.getElementById('oBox').value = r ? r.box : '';
+  document.getElementById('oEa').value = r ? r.ea : '';
+  document.getElementById('oLast').textContent = r ? `마지막으로 센 날 ${r.d} · ${fmt(r.qty)}개 (그대로 저장하면 오늘 날짜로 바뀌어요)` : '';
+  oTotal();
+  setTimeout(() => (two ? document.getElementById('oBox') : document.getElementById('oEa')).focus(), 30);
+}
+function oTotal() {
+  const it = inv.items[oList[oIdx]], bv = document.getElementById('oBox').value, ev = document.getElementById('oEa').value;
+  const q = (it.ipsu > 1 ? (Number(bv) || 0) * it.ipsu : 0) + (Number(ev) || 0);
+  document.getElementById('oTotal').textContent = bv !== '' || ev !== '' ? `실사 총수량 ${fmt(q)} · 차이 ${q - it.sys > 0 ? '+' : ''}${fmt(q - it.sys)}` : '';
+}
+document.getElementById('oBox').oninput = oTotal; document.getElementById('oEa').oninput = oTotal;
+const oClose = () => { document.getElementById('cOne').style.display = 'none'; renderCount(); };
+const oNext = () => { if (oIdx < oList.length - 1) { oIdx++; drawOne(); } else { toast('마지막 품목까지 끝났어요'); oClose(); } };
+document.getElementById('oClose').onclick = oClose;
+document.getElementById('oPrev').onclick = () => { if (oIdx > 0) { oIdx--; drawOne(); } };
+document.getElementById('oSkip').onclick = oNext;
+document.getElementById('oSave').onclick = async () => {
+  const b = document.getElementById('oBox').value, e = document.getElementById('oEa').value;
+  if (b === '' && e === '') { toast('수량을 적어 주세요 (없으면 0)'); return; }
+  await saveCount(oList[oIdx], b, e); oNext();
+};
+['oBox', 'oEa'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (id === 'oBox') document.getElementById('oEa').focus(); else document.getElementById('oSave').click();
+}));
+
+// 보고서 엑셀: 품온별 전산재고 · 부족 · 잉여 · 정상 · 미실사 (품목 수와 금액)
+document.getElementById('cReport').onclick = () => {
+  const all = Object.values(inv.items).filter(isTarget);
+  const groups = ['냉동', '냉장', '상온'];
+  if (all.some(it => !tempOf(it))) groups.push('미정');
+  const z = () => ({ sysN: 0, sysA: 0, cntA: 0, shortN: 0, shortA: 0, overN: 0, overA: 0, okN: 0, okA: 0, noN: 0, noA: 0 });
+  const sum = {}; groups.forEach(g => sum[g] = z()); const tot = z();
+  const detail = [];
+  for (const it of all) {
+    const g = tempOf(it) || '미정', r = lastRec(it.code), p = it.price;
+    const S = [sum[g], tot];
+    S.forEach(x => { if (it.sys !== 0) { x.sysN++; x.sysA += it.sys * p; } });
+    let res;
+    if (!r) { res = '미실사'; S.forEach(x => { x.noN++; x.noA += it.sys * p; }); }
+    else {
+      S.forEach(x => x.cntA += r.qty * p);
+      if (r.qty < it.sys) { res = '부족'; S.forEach(x => { x.shortN++; x.shortA += (it.sys - r.qty) * p; }); }
+      else if (r.qty > it.sys) { res = '잉여'; S.forEach(x => { x.overN++; x.overA += (r.qty - it.sys) * p; }); }
+      else { res = '정상'; S.forEach(x => { x.okN++; x.okA += it.sys * p; }); }
+    }
+    detail.push({ g, it, r, res });
+  }
+  const H = v => ({ v, s: 1 }), N = v => ({ v: Math.round(v), s: 5 }), T = v => ({ v: Math.round(v), s: 6 });
+  const head = ['구분', '전산재고 품목', '전산재고 금액', '실사재고 금액', '부족 품목', '부족 금액', '잉여 품목', '잉여 금액', '정상 품목', '정상 금액', '미실사 품목', '미실사 금액'].map(H);
+  const line = (name, x, f) => [f === T ? { v: name, s: 7 } : name, f(x.sysN), f(x.sysA), f(x.cntA), f(x.shortN), f(x.shortA), f(x.overN), f(x.overA), f(x.okN), f(x.okA), f(x.noN), f(x.noA)];
+  const summary = [head, ...groups.map(g => line(g, sum[g], N)), line('합계', tot, T), [],
+    [`실사 ${invCnt.round} · 전산재고 ${inv.fileName} · ${new Date().toLocaleString('ko-KR')} 만듦`],
+    ['금액은 재고단가(부가세 포함) 기준 · 부족/잉여 금액은 차이 수량 × 단가 · 품온은 로케이션 기준']];
+  const order = { 냉동: 0, 냉장: 1, 상온: 2, 미정: 3 };
+  detail.sort((a, b) => order[a.g] - order[b.g] || a.it.loc.localeCompare(b.it.loc, 'ko', { numeric: true }));
+  const det = [['품온', '로케이션', '상품코드', '상품명', '규격', '입수', '재고단가', '전산재고', '실사재고', '차이', '차이 금액', '결과', '마지막 센 날'].map(H),
+    ...detail.map(({ g, it, r, res }) => {
+      const df = r ? r.qty - it.sys : 0;
+      const st = res === '부족' ? 3 : res === '잉여' ? 4 : 5;
+      return [g, it.loc, String(it.code), it.name, it.spec, it.ipsu, N(it.price), N(it.sys), r ? N(r.qty) : '', r ? { v: df, s: st } : '',
+              r ? { v: Math.round(df * it.price), s: st } : '', res, r ? r.d : ''];
+    })];
+  const ymd = today().replace(/-/g, '');
+  XL.write(`월말실사보고서_${invCnt.round}_${ymd}.xlsx`, [
+    { name: '요약', rows: summary, widths: [10, 12, 15, 15, 10, 14, 10, 14, 10, 15, 11, 15] },
+    { name: '상세', rows: det, widths: [7, 14, 11, 42, 12, 6, 10, 10, 10, 8, 12, 8, 17] },
+  ]);
+  toast('보고서 엑셀을 열어요');
+};
+
+/* ============ 메뉴 ============ */
+function goPage(p) {
+  document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.page === p));
+  document.querySelectorAll('main > section').forEach(sec => sec.style.display = sec.id === 'page-' + p ? '' : 'none');
+  if (p === 'order') renderOrder();
+  if (p === 'upload') renderSaved();
+  if (p === 'price') renderPrice();
+  if (p === 'return') renderReturn();
+  if (p === 'count') renderCount();
+}
+document.querySelectorAll('#menu button').forEach(b => b.onclick = () => goPage(b.dataset.page));
+
+let toastTimer;
+function toast(m) {
+  const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3500);
+}
+
+goPage('order');
+Promise.all([loadPurchase(), loadReturns(), loadInv()]).then(() => {
+  if (document.getElementById('page-count').style.display !== 'none') renderCount();
+  if (document.getElementById('page-price').style.display !== 'none') renderPrice();
+  if (document.getElementById('page-return').style.display !== 'none') renderReturn();
+});
+// 예전 입고 체크 자료 정리
+BigStore.set('orders', null).catch(() => {}); try { localStorage.removeItem('입고체크_확인'); } catch (e) {}
+</script>
+</body>
+</html>
