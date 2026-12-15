@@ -218,6 +218,13 @@
         <span class="muted">어떤 자료인지 칸 이름을 보고 알아서 구분해요</span>
       </div>
     </div>
+    <div class="card">
+      <div class="label">휴대폰 ↔ 컴퓨터 자료 옮기기</div>
+      <div class="row" style="gap:10px">
+        <button class="btn main sendAll"></button>
+        <span class="muted">발주 · 매입 · 재고현황 · 실사 기록 · 반품을 파일 하나로 만들어요. 카톡 "나와의 채팅"으로 보내고, 받는 쪽에서 위 칸에 그 파일을 넣으면 합쳐져요.</span>
+      </div>
+    </div>
     <div id="uploadResult"></div>
     <div class="card">
       <div class="label">저장된 적정재고 자료 (매입처별 최신 1개)</div>
@@ -324,7 +331,7 @@
       </div>
     </div>
     <div class="row" id="rtTools" style="justify-content:flex-end;gap:8px;margin-bottom:10px">
-      <button class="btn" id="rtSend">📤 컴퓨터로 보내기</button>
+      <button class="btn sendAll"></button>
       <button class="btn" id="rtExcel">반품 예정 엑셀로 열기</button>
     </div>
     <div id="rtList"></div>
@@ -350,6 +357,7 @@
             <button class="btn main big" id="cOneBtn">한 품목씩 세기</button>
             <button class="btn main" id="cReport">보고서 엑셀</button>
             <button class="btn" id="cNewFile">새 엑셀 올리기</button>
+            <button class="btn sendAll"></button>
           </div>
         </div>
         <div class="label" style="margin-top:12px">세는 날</div>
@@ -592,8 +600,9 @@ async function readFile(file) {
   // 반품 목록 보내기 파일이면 목록 합치기
   if (/\.txt$/i.test(file.name) || file.type === 'text/plain') {
     const t = await file.text();
+    if (t.startsWith(SEND_ALL)) { receiveAll(t, file.name); return; }
     if (t.startsWith(SEND_MARK)) { receiveReturns(t, file.name); return; }
-    alert('업무판에서 만든 "반품목록" 파일이 아니에요.'); return;
+    alert('업무판에서 만든 자료 파일이 아니에요.'); return;
   }
   try {
     const aoa = await XL.read(await file.arrayBuffer());
@@ -654,7 +663,7 @@ function handleSheet(aoa, fileName) {
   const now = new Date().toLocaleString('ko-KR');
   for (const s of sups) {
     const old = stock[s];
-    stock[s] = { fileName, uploadedAt: now, rows: bySup[s], period: old ? old.period : '', unused, warehouse };
+    stock[s] = { fileName, uploadedAt: now, ts: Date.now(), rows: bySup[s], period: old ? old.period : '', unused, warehouse };
     for (const k of Object.keys(edits)) if (k.startsWith(s + '|')) delete edits[k];  // 새 자료면 고친 값 초기화
   }
   save(KEY_STOCK, stock); save(KEY_EDIT, edits);
@@ -1555,43 +1564,119 @@ document.getElementById('rtExcel').onclick = () => {
   toast('엑셀 파일을 열어요');
 };
 
-// 휴대폰 ↔ 컴퓨터 목록 넘기기 (사진까지 글자 파일 하나로)
-const SEND_MARK = '반품업무판목록1\n';
+// 휴대폰 ↔ 컴퓨터 자료 전체 넘기기 (발주·매입·재고현황·실사 기록·반품, 사진까지 글자 파일 하나로)
+const SEND_MARK = '반품업무판목록1\n';      // 예전 반품만 보내던 파일 (받기만 지원)
+const SEND_ALL = '업무판전체자료1\n';
 const isPhone = matchMedia('(pointer: coarse)').matches;
-document.getElementById('rtSend').textContent = isPhone ? '📤 컴퓨터로 보내기' : '📤 휴대폰으로 보내기';
+const SEND_LABEL = isPhone ? '📤 컴퓨터로 보내기 (자료 전체)' : '📤 휴대폰으로 보내기 (자료 전체)';
 const blobToData = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
-document.getElementById('rtSend').onclick = async () => {
-  const list = returns.filter(r => !r.done);
-  if (!list.length) { toast('보낼 반품 예정 상품이 없어요'); return; }
-  const items = [];
-  for (const r of list) items.push({ ...r, photos: await Promise.all(r.photos.map(blobToData)) });
+const dataToBlob = u => fetch(u).then(x => x.blob());
+
+async function sendAll() {
+  await Promise.all([loadPurchase(), loadReturns(), loadInv()]);
+  const rets = [];
+  for (const r of returns) rets.push({ ...r, photos: await Promise.all(r.photos.map(blobToData)) });
+  const pack = { stock, edits, purchase, inv, invCnt, invTemp, returns: rets };
   const d = new Date();
-  const fname = `반품목록_${toStr(d).replace(/-/g, '')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.txt`;
-  const file = new File([SEND_MARK + JSON.stringify({ items })], fname, { type: 'text/plain' });
-  const photoCnt = items.reduce((n, r) => n + r.photos.length, 0);
+  const fname = `업무판자료_${toStr(d).replace(/-/g, '')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.txt`;
+  const file = new File([SEND_ALL + JSON.stringify(pack)], fname, { type: 'text/plain' });
+  const mb = (file.size / 1048576).toFixed(1);
   if (isPhone && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: fname }); toast('카톡 "나와의 채팅"으로 보내고, 컴퓨터에서 받은 파일을 업무판에 끌어다 놓으세요'); }
+    try { await navigator.share({ files: [file], title: fname }); toast('카톡 "나와의 채팅"으로 보내고, 컴퓨터 업무판에 그 파일을 끌어다 놓으세요'); }
     catch (e) { if (e.name !== 'AbortError') toast('보내기가 안 됐어요'); }
     return;
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname;
   document.body.appendChild(a); a.click(); a.remove();
-  toast(`${list.length}품목${photoCnt ? `, 사진 ${photoCnt}장` : ''}을 파일로 만들었어요 · 카톡으로 보내세요`);
-};
-async function receiveReturns(text, fileName) {
+  toast(`자료 전체를 파일로 만들었어요 (${mb}MB) · 카톡 "나와의 채팅"으로 보내세요`);
+}
+document.querySelectorAll('.sendAll').forEach(b => { b.textContent = SEND_LABEL; b.onclick = sendAll; });
+
+// 받은 자료를 이 기기 자료와 합치기
+async function receiveAll(text, fileName) {
+  let p;
+  try { p = JSON.parse(text.slice(SEND_ALL.length)); } catch (e) { alert('자료 파일이 깨져서 읽지 못했어요.'); return; }
+  await Promise.all([loadPurchase(), loadReturns(), loadInv()]);
+  const msg = [];
+
+  // 1) 발주(적정재고): 매입처별로 더 나중에 올린 자료를 남김
+  let supN = 0;
+  for (const [s, v] of Object.entries(p.stock || {})) {
+    const mine = stock[s];
+    if (!mine || (v.ts || 0) > (mine.ts || 0)) {
+      stock[s] = v; supN++;
+      for (const k of Object.keys(edits)) if (k.startsWith(s + '|')) delete edits[k];
+      for (const [k, b] of Object.entries(p.edits || {})) if (k.startsWith(s + '|')) edits[k] = b;
+    }
+  }
+  if (supN) { save(KEY_STOCK, stock); save(KEY_EDIT, edits); msg.push(`발주 자료 ${supN}개 매입처`); }
+
+  // 2) 매입내역: 날짜별로 합침 (같은 날짜는 줄이 더 많은 쪽)
+  if (p.purchase && p.purchase.rows && p.purchase.rows.length) {
+    if (!purchase || !purchase.rows.length) { purchase = p.purchase; msg.push('매입 자료'); }
+    else {
+      const byDate = (rows) => rows.reduce((m, r) => ((m[r[0]] = m[r[0]] || []).push(r), m), {});
+      const a = byDate(purchase.rows), b = byDate(p.purchase.rows);
+      let nd = 0;
+      for (const [d, rs] of Object.entries(b)) if (!a[d] || rs.length > a[d].length) { a[d] = rs; nd++; }
+      if (nd) {
+        purchase.rows = Object.keys(a).sort().flatMap(d => a[d]);
+        Object.assign(purchase.products, p.purchase.products);
+        Object.assign(purchase.suppliers, p.purchase.suppliers);
+        purchase.seq = Math.max(purchase.seq || 0, p.purchase.seq || 0);
+        msg.push(`매입 자료 ${nd}일치`);
+      }
+    }
+    priceChanges = null;
+    await BigStore.set('purchase', purchase);
+  }
+
+  // 3) 전산재고(상품별재고현황): 더 나중에 올린 자료를 남김
+  if (p.inv && (!inv || (p.inv.ts || 0) > (inv.ts || 0))) { inv = p.inv; await BigStore.set('inv', inv); msg.push('재고현황'); }
+
+  // 4) 실사 기록: 같은 실사면 품목별로 합치고, 같은 날 두 번 센 것은 더 나중 것만
+  const pc = p.invCnt;
+  if (pc && Object.keys(pc.data || {}).length) {
+    if (!invCnt.round || !Object.keys(invCnt.data).length || (pc.round === invCnt.round)) {
+      if (!invCnt.round) invCnt = { round: pc.round, startedAt: pc.startedAt, data: {} };
+      let n = 0;
+      for (const [code, c] of Object.entries(pc.data)) {
+        const mine = invCnt.data[code] || { recs: [] };
+        const byDay = {};
+        for (const r of [...mine.recs, ...c.recs]) { const k = r.d.slice(0, 10); if (!byDay[k] || r.d > byDay[k].d) byDay[k] = r; }
+        const recs = Object.values(byDay).sort((x, y) => x.d < y.d ? -1 : 1).slice(-10);
+        if (JSON.stringify(recs) !== JSON.stringify(mine.recs) || (c.added && !mine.added)) n++;
+        invCnt.data[code] = { added: !!(mine.added || c.added), recs };
+      }
+      await saveCnt();
+      if (n) msg.push(`실사 기록 ${n}품목`);
+    } else if (pc.startedAt > invCnt.startedAt) {
+      if (confirm(`받은 파일은 새 실사(${pc.round}, ${pc.startedAt} 시작) 기록이에요.\n이 기기의 실사 기록(${invCnt.round})을 받은 기록으로 바꿀까요?`)) {
+        invCnt = pc; await saveCnt(); msg.push('실사 기록 (새 실사로 바꿈)');
+      }
+    } else msg.push('실사 기록은 이 기기 것이 더 새것이라 그대로 뒀어요');
+  }
+  for (const [k, v] of Object.entries(p.invTemp || {})) if (!invTemp[k]) invTemp[k] = v;
+  await BigStore.set('invTemp', invTemp);
+
+  // 5) 반품: 없는 것만 넣고, 다른 쪽에서 반품 완료한 것은 완료로
+  const have = new Map(returns.map(r => [r.id, r]));
+  let ra = 0;
+  for (const it of p.returns || []) {
+    const mine = have.get(it.id);
+    if (!mine) { it.photos = await Promise.all((it.photos || []).map(dataToBlob)); returns.push(it); ra++; }
+    else if (it.done && !mine.done) { mine.done = true; mine.doneAt = it.doneAt; ra++; }
+  }
+  if (ra) { await saveReturns(); msg.push(`반품 ${ra}품목`); }
+
+  showUploadResult(msg.length ? `<b>받은 자료를 합쳤어요.</b><br>${msg.map(esc).join(' · ')}` : '받은 자료가 이 기기 자료와 같아서 바뀐 게 없어요.', true);
+  toast('자료를 받았어요');
+  renderSaved();
+}
+async function receiveReturns(text, fileName) {   // 예전 반품만 보내던 파일
   let data;
   try { data = JSON.parse(text.slice(SEND_MARK.length)); } catch (e) { alert('반품목록 파일이 깨져서 읽지 못했어요.'); return; }
-  await loadReturns();
-  const have = new Map(returns.map(r => [r.id, r]));
-  let added = 0, same = 0;
-  for (const it of data.items || []) {
-    if (have.has(it.id)) { same++; continue; }   // 이미 있는 것은 그대로 둠
-    it.photos = await Promise.all((it.photos || []).map(u => fetch(u).then(x => x.blob())));
-    returns.push(it); added++;
-  }
-  await saveReturns();
-  showUploadResult(`<b>반품 목록</b>을 받았어요. 새로 ${added}품목을 넣었어요.${same ? ` (이미 있던 ${same}품목은 그대로 뒀어요)` : ''}`, true);
-  toast(`반품 목록 ${added}품목을 받았어요`);
+  await receiveAll(SEND_ALL + JSON.stringify({ returns: data.items || [] }), fileName);
   goPage('return');
 }
 
@@ -1663,7 +1748,7 @@ async function handleInventory(aoa, hi, header, fileName) {
   const n = Object.keys(items).length;
   if (!n) { showUploadResult(`"${fileName}" 에 상품이 없어요.`, false); return; }
   await loadInv();
-  inv = { fileName, uploadedAt: new Date().toLocaleString('ko-KR'), items };
+  inv = { fileName, uploadedAt: new Date().toLocaleString('ko-KR'), ts: Date.now(), items };
   await BigStore.set('inv', inv);
   if (!invCnt.round) { invCnt = { round: today().slice(0, 7), startedAt: today(), data: {} }; await saveCnt(); }
   const tgt = Object.values(items).filter(isTarget).length;
