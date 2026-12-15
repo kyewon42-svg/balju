@@ -102,6 +102,7 @@
   .ctable td.minus { color: #d0312d; font-weight: bold; } .ctable td.plus { color: #1f63c6; font-weight: bold; }
   .ctable tr.moved td:first-child { border-left: 4px solid #e8890c; }
   .ctable select { min-width: 0; font-size: 13px; padding: 3px; }
+  .ctable input.memo { width: 120px; font-size: 13px; padding: 3px 6px; border: 1px solid #c5ced8; border-radius: 5px; margin-left: 4px; }
   .tmp { font-size: 12px; padding: 1px 6px; border-radius: 4px; color: #fff; }
   .tmp.냉동 { background: #1f63c6; } .tmp.냉장 { background: #1e8e4e; } .tmp.상온 { background: #9a7b4f; }
   .btn.day { text-align: left; line-height: 1.25; } .btn.day small { color: #8692a0; font-size: 12px; }
@@ -375,7 +376,7 @@
       <div id="cWarn"></div>
       <div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 330px)">
         <table class="ctable">
-          <thead><tr><th class="l">로케이션</th><th class="l">상품명</th><th>입수</th><th>전산재고</th><th>실사 박스</th><th>실사 낱개</th><th>실사 총수량</th><th>차이</th><th class="l">마지막 센 날</th><th class="l">품온</th></tr></thead>
+          <thead><tr><th class="l">로케이션</th><th class="l">상품명</th><th>입수</th><th>전산재고</th><th>실사 박스</th><th>실사 낱개</th><th>실사 총수량</th><th>차이</th><th class="l">확인구분 · 비고</th><th class="l">마지막 센 날</th><th class="l">품온</th></tr></thead>
           <tbody id="cBody"></tbody>
         </table>
         <div style="text-align:center;padding:10px"><button class="btn small" id="cMore" style="display:none">더 보기</button></div>
@@ -554,8 +555,9 @@ const XL = (() => {
   const colName = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 
   // rows: [[값 또는 {v, s}]], s: 0 보통, 1 제목(굵게·회색), 2 고친 칸(주황)
-  function sheetXml(rows, widths) {
-    const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((cell, ci) => {
+  function sheetXml(rows, widths, opt = {}) {
+    const H = opt.heights || {};
+    const sheetRows = rows.map((r, ri) => `<row r="${ri + 1}"${H[ri + 1] ? ` ht="${H[ri + 1]}" customHeight="1"` : ''}>` + r.map((cell, ci) => {
       const o = (cell && typeof cell === 'object') ? cell : { v: cell };
       const ref = colName(ci) + (ri + 1), st = o.s ? ` s="${o.s}"` : '';
       if (o.v === '' || o.v === null || o.v === undefined) return `<c r="${ref}"${st}/>`;
@@ -565,7 +567,9 @@ const XL = (() => {
     const cols = widths ? '<cols>' + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' : '';
     const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
     const R = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS} ${R}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${sheetRows}</sheetData></worksheet>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS} ${R}><sheetViews><sheetView workbookViewId="0">${opt.freeze === false ? '' : '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'}</sheetView></sheetViews>${cols}<sheetData>${sheetRows}</sheetData>` +
+      (opt.filter ? `<autoFilter ref="${opt.filter}"/>` : '') +
+      (opt.merges && opt.merges.length ? `<mergeCells count="${opt.merges.length}">${opt.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '') + '</worksheet>';
   }
   // 글자 모양 번호: 1 머리줄, 2 주황 칸, 3 빨간 굵은 글씨, 4 파란 굵은 글씨, 5 천단위 숫자, 6 합계줄(굵게·회색·천단위), 7 합계줄 글자
   // write(파일이름, 시트이름, 줄들, 칸너비) 또는 write(파일이름, [{name, rows, widths}, ...])
@@ -578,12 +582,12 @@ const XL = (() => {
         sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
       ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} ${R}><sheets>${sheets.map((sh, i) => `<sheet name="${esc(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} ${R}><sheets>${sheets.map((sh, i) => `<sheet name="${esc(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${sheets.some(sh => sh.filter) ? '<definedNames>' + sheets.map((sh, i) => sh.filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(sh.name)}'!${sh.filter.split(':').map(x => x.replace(/^[A-Z]+/, m => '$' + m + '$')).join(':')}</definedName>` : '').join('') + '</definedNames>' : ''}</workbook>`],
       ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
         `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-      ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}><fonts count="4"><font><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FFD0312D"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FF1F63C6"/><name val="맑은 고딕"/><family val="3"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE5EE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD8A8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFC8D2"/></left><right style="thin"><color rgb="FFBFC8D2"/></right><top style="thin"><color rgb="FFBFC8D2"/></top><bottom style="thin"><color rgb="FFBFC8D2"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="3" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="3" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="3" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-      ...sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh.rows, sh.widths)]),
+      ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0_ ;[Red]\\-#,##0\\ "/><numFmt numFmtId="165" formatCode="yyyy\\-mm\\-dd"/></numFmts><fonts count="8"><font><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FFD0312D"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FF1F63C6"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="16"/><name val="맑은 고딕"/><family val="3"/></font><font><sz val="14"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="14"/><name val="맑은 고딕"/><family val="3"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/><family val="3"/></font></fonts><fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE5EE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD8A8"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC1E5F5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9F2D0"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFCAEEFB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF174B52"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFC8D2"/></left><right style="thin"><color rgb="FFBFC8D2"/></right><top style="thin"><color rgb="FFBFC8D2"/></top><bottom style="thin"><color rgb="FFBFC8D2"/></bottom><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="20"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="3" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="3" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="3" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="6" fillId="4" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="6" fillId="5" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="5" fillId="6" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="6" fillId="7" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="6" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="6" fillId="8" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="7" fillId="9" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+      ...sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh.rows, sh.widths, sh)]),
     ];
     const blob = zip(files);
     const a = document.createElement('a');
@@ -1646,7 +1650,8 @@ async function receiveAll(text, fileName) {
         for (const r of [...mine.recs, ...c.recs]) { const k = r.d.slice(0, 10); if (!byDay[k] || r.d > byDay[k].d) byDay[k] = r; }
         const recs = Object.values(byDay).sort((x, y) => x.d < y.d ? -1 : 1).slice(-10);
         if (JSON.stringify(recs) !== JSON.stringify(mine.recs) || (c.added && !mine.added)) n++;
-        invCnt.data[code] = { added: !!(mine.added || c.added), recs };
+        if ((c.why && !mine.why) || (c.memo && !mine.memo)) n++;
+        invCnt.data[code] = { ...c, ...mine, added: !!(mine.added || c.added), recs };
       }
       await saveCnt();
       if (n) msg.push(`실사 기록 ${n}품목`);
@@ -1827,8 +1832,17 @@ function rowHTML(it) {
     <td><input type="number" class="n" data-k="ea" min="0" value="${r ? r.ea : ''}" placeholder="${two ? '' : '수량'}"></td>
     <td><b>${r ? fmt(r.qty) : ''}</b></td>
     <td class="${diff < 0 ? 'minus' : diff > 0 ? 'plus' : ''}">${diff === null ? '' : (diff > 0 ? '+' : '') + fmt(diff)}</td>
+    <td class="l nowrap">${whyHTML(it.code, diff)}</td>
     <td class="l nowrap">${r ? esc(r.d.slice(5, 16).replace('-', '/')) : ''}${again}</td>
     <td class="l">${fixed ? `<span class="tmp ${t}">${t}</span>` : `<select data-temp="${esc(it.code)}"><option value="">미정</option>${['냉동', '냉장', '상온'].map(x => `<option ${x === t ? 'selected' : ''}>${x}</option>`).join('')}</select>`}</td></tr>`;
+}
+// 차이가 있으면 확인구분·비고를 적을 수 있음 (보고서 재고실사 시트에 들어감)
+function whyHTML(code, diff) {
+  const c = cntOf(code);
+  if (!diff && !(c && (c.why || c.memo))) return '';
+  const w = (c && c.why) || '';
+  return `<select data-why="${esc(code)}"><option value="">확인구분</option>${['오출고', '추정', '원인불명', '교차출고', '기입오류'].map(x => `<option ${x === w ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <input type="text" class="memo" data-memo="${esc(code)}" value="${esc((c && c.memo) || '')}" placeholder="비고">`;
 }
 // 센 수량 저장: 같은 날 다시 고치면 그날 기록을 고치고, 다른 날이면 새 기록으로 쌓음
 async function saveCount(code, box, ea) {
@@ -1853,6 +1867,11 @@ document.getElementById('cBody').addEventListener('change', async e => {
   if (e.target.dataset.temp !== undefined) {
     if (e.target.value) invTemp[e.target.dataset.temp] = e.target.value; else delete invTemp[e.target.dataset.temp];
     await BigStore.set('invTemp', invTemp); renderCountTop(); return;
+  }
+  if (e.target.dataset.why !== undefined || e.target.dataset.memo !== undefined) {
+    const c = invCnt.data[tr.dataset.code]; if (!c) return;
+    if (e.target.dataset.why !== undefined) c.why = e.target.value; else c.memo = e.target.value.trim();
+    rowSave = saveCnt(); return;
   }
   const box = tr.querySelector('[data-k=box]')?.value ?? '', ea = tr.querySelector('[data-k=ea]').value;
   rowSave = saveCount(tr.dataset.code, box, ea);
@@ -1948,47 +1967,78 @@ document.getElementById('oSave').onclick = async () => {
   if (id === 'oBox') document.getElementById('oEa').focus(); else document.getElementById('oSave').click();
 }));
 
-// 보고서 엑셀: 품온별 전산재고 · 부족 · 잉여 · 정상 · 미실사 (품목 수와 금액)
+// 보고서 엑셀 (기준: 월별 재고보고 양식) — 보고서 시트 + 재고실사 시트
+// 실사총수량 = 처음 센 수량, 최종실재고 = 마지막으로 센 수량, 결과·과부족은 최종실재고 기준
+const WHY = ['오출고', '추정', '원인불명', '교차출고', '기입오류'];
+const KEY_BRANCH = '실사_지점명';
 document.getElementById('cReport').onclick = () => {
+  const saved = getItem(KEY_BRANCH) ?? '';
+  const br = prompt('보고서 제목에 넣을 지점 이름 (비워도 돼요)', saved);
+  if (br === null) return;
+  setItem(KEY_BRANCH, br.trim());
+  const [yy, mm] = invCnt.round.split('-');
+  const title = `■ ${yy.slice(2)}년 ${+mm}월 ${br.trim()}재고실사 취합`;
+
   const all = Object.values(inv.items).filter(isTarget);
   const groups = ['냉동', '냉장', '상온'];
   if (all.some(it => !tempOf(it))) groups.push('미정');
-  const z = () => ({ sysN: 0, sysA: 0, cntA: 0, shortN: 0, shortA: 0, overN: 0, overA: 0, okN: 0, okA: 0, noN: 0, noA: 0 });
+  const r2 = v => Math.round(v * 100) / 100;
+  const z = () => ({ n: 0, sysA: 0, shortN: 0, shortA: 0, overN: 0, overA: 0, okN: 0, noN: 0 });
   const sum = {}; groups.forEach(g => sum[g] = z()); const tot = z();
-  const detail = [];
+  const det = [];
   for (const it of all) {
-    const g = tempOf(it) || '미정', r = lastRec(it.code), p = it.price;
+    const g = tempOf(it) || '미정', c = cntOf(it.code), recs = c ? c.recs : [];
+    const first = recs[0], last = recs[recs.length - 1], p = it.price;
+    const sys = last ? last.sys : it.sys;
     const S = [sum[g], tot];
-    S.forEach(x => { if (it.sys !== 0) { x.sysN++; x.sysA += it.sys * p; } });
-    let res;
-    if (!r) { res = '미실사'; S.forEach(x => { x.noN++; x.noA += it.sys * p; }); }
+    S.forEach(x => { x.n++; x.sysA += it.sys * p; });
+    let res, df = 0;
+    if (!last) { res = '미실사'; S.forEach(x => x.noN++); }
     else {
-      S.forEach(x => x.cntA += r.qty * p);
-      if (r.qty < it.sys) { res = '부족'; S.forEach(x => { x.shortN++; x.shortA += (it.sys - r.qty) * p; }); }
-      else if (r.qty > it.sys) { res = '잉여'; S.forEach(x => { x.overN++; x.overA += (r.qty - it.sys) * p; }); }
-      else { res = '정상'; S.forEach(x => { x.okN++; x.okA += it.sys * p; }); }
+      df = last.qty - sys;
+      if (df < 0) { res = '부족'; S.forEach(x => { x.shortN++; x.shortA += df * p; }); }
+      else if (df > 0) { res = '잉여'; S.forEach(x => { x.overN++; x.overA += df * p; }); }
+      else { res = '정상'; S.forEach(x => x.okN++); }
     }
-    detail.push({ g, it, r, res });
+    det.push({ g, it, first, last, sys, res, df, amt: r2(df * p), why: (c && c.why) || '', memo: (c && c.memo) || '' });
   }
-  const H = v => ({ v, s: 1 }), N = v => ({ v: Math.round(v), s: 5 }), T = v => ({ v: Math.round(v), s: 6 });
-  const head = ['구분', '전산재고 품목', '전산재고 금액', '실사재고 금액', '부족 품목', '부족 금액', '잉여 품목', '잉여 금액', '정상 품목', '정상 금액', '미실사 품목', '미실사 금액'].map(H);
-  const line = (name, x, f) => [f === T ? { v: name, s: 7 } : name, f(x.sysN), f(x.sysA), f(x.cntA), f(x.shortN), f(x.shortA), f(x.overN), f(x.overA), f(x.okN), f(x.okA), f(x.noN), f(x.noA)];
-  const summary = [head, ...groups.map(g => line(g, sum[g], N)), line('합계', tot, T), [],
-    [`실사 ${invCnt.round} · 전산재고 ${inv.fileName} · ${new Date().toLocaleString('ko-KR')} 만듦`],
-    ['금액은 재고단가(부가세 포함) 기준 · 부족/잉여 금액은 차이 수량 × 단가 · 품온은 로케이션 기준']];
+  const hasNo = tot.noN > 0;
+
+  // ── 보고서 시트
+  const C = (v, s) => ({ v, s });
+  const rows = [[C(title, 8), C('', 8), C('', 8), C('', 8)], ['구분', '과부족', 'SKU', '과부족금액'].map(v => C(v, 9))];
+  const merges = ['A1:D1'];
+  for (const g of groups) {
+    const x = sum[g], top = rows.length + 1;
+    rows.push([C(g, 10), C('전산재고', 11), C(x.n, 11), C(r2(x.sysA), 11)]);
+    rows.push([C('', 10), C('부족', 12), C(x.shortN, 12), C(r2(x.shortA), 12)]);
+    rows.push([C('', 10), C('잉여', 12), C(x.overN, 12), C(r2(x.overA), 12)]);
+    rows.push([C('', 10), C('정상', 12), C(x.okN, 12), C(0, 12)]);
+    if (hasNo) rows.push([C('', 10), C('미실사', 12), C(x.noN, 12), C('', 12)]);
+    merges.push(`A${top}:A${rows.length}`);
+    rows.push([C(`${g} 합계`, 13), C('', 13), C(x.n, 13), C(r2(x.shortA + x.overA), 13)]);
+    merges.push(`A${rows.length}:B${rows.length}`);
+  }
+  rows.push([C(groups.includes('미정') ? '상온+냉장+냉동+미정' : '상온+냉장+냉동', 14), C('', 14), C(tot.n, 14), C(r2(tot.shortA + tot.overA), 14)]);
+  merges.push(`A${rows.length}:B${rows.length}`);
+  rows.push([C('총금액', 15), C('', 15), C('', 15), C(r2(tot.shortA + tot.overA), 15)]);
+  merges.push(`A${rows.length}:C${rows.length}`);
+  const heights = { 1: 30.75 }; for (let i = 2; i <= rows.length; i++) heights[i] = 24;
+
+  // ── 재고실사 시트
   const order = { 냉동: 0, 냉장: 1, 상온: 2, 미정: 3 };
-  detail.sort((a, b) => order[a.g] - order[b.g] || a.it.loc.localeCompare(b.it.loc, 'ko', { numeric: true }));
-  const det = [['품온', '로케이션', '상품코드', '상품명', '규격', '입수', '재고단가', '전산재고', '실사재고', '차이', '차이 금액', '결과', '마지막 센 날'].map(H),
-    ...detail.map(({ g, it, r, res }) => {
-      const df = r ? r.qty - it.sys : 0;
-      const st = res === '부족' ? 3 : res === '잉여' ? 4 : 5;
-      return [g, it.loc, String(it.code), it.name, it.spec, it.ipsu, N(it.price), N(it.sys), r ? N(r.qty) : '', r ? { v: df, s: st } : '',
-              r ? { v: Math.round(df * it.price), s: st } : '', res, r ? r.d : ''];
-    })];
+  det.sort((a, b) => (a.first ? 0 : 1) - (b.first ? 0 : 1) || (a.first && b.first && a.first.d.slice(0, 10).localeCompare(b.first.d.slice(0, 10)))
+    || a.it.loc.localeCompare(b.it.loc, 'ko', { numeric: true }) || order[a.g] - order[b.g]);
+  const serial = d => (Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000;
+  const B = v => C(v, 17), M = v => C(v, 19);
+  const detRows = [['실사일', '로케이션', '상품코드', '상품명', '품온', '오후 전산재고', '실사총수량', '최종실재고', '결과', '차이', '과부족금액', '확인구분', '비고'].map(v => C(v, 16)),
+    ...det.map(d => [d.first ? C(serial(d.first.d), 18) : B(''), B(d.it.loc), B(String(d.it.code)), B(d.it.name), B(d.g === '미정' ? '' : d.g), B(d.sys),
+      B(d.first ? d.first.qty : ''), B(d.last ? d.last.qty : ''), B(d.res), B(d.last ? d.df : ''), M(d.last ? d.amt : ''), B(d.why), B(d.memo)])];
+
   const ymd = today().replace(/-/g, '');
-  XL.write(`월말실사보고서_${invCnt.round}_${ymd}.xlsx`, [
-    { name: '요약', rows: summary, widths: [10, 12, 15, 15, 10, 14, 10, 14, 10, 15, 11, 15] },
-    { name: '상세', rows: det, widths: [7, 14, 11, 42, 12, 6, 10, 10, 10, 8, 12, 8, 17] },
+  XL.write(`${br.trim()}재고실사보고_${invCnt.round}_${ymd}.xlsx`, [
+    { name: '보고서', rows, widths: [14.6, 23.75, 13.1, 21.75], merges, heights, freeze: false },
+    { name: '재고실사', rows: detRows, widths: [14, 17, 18, 48, 12.4, 15, 14, 12, 12, 12, 17, 15, 32], filter: `A1:M${detRows.length}` },
   ]);
   toast('보고서 엑셀을 열어요');
 };
